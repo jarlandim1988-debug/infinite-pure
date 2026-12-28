@@ -18,9 +18,13 @@ test('acumula, avisa uma vez só e falha não conta', () => {
 test('dá para completar tudo e a Lenda vem por último', () => {
   const s = loadStats(); let got = [];
   got.push(...afterMatch(s, { rounds: 10, won: true, humans: 3 })); assert.deepEqual(ids(got), [1, 2, 10]);
-  for (let i = 0; i < 5; i++) for (const [g, score] of [['desvia', 12], ['batata', 1], ['pega', 20], ['naoaperta', -300], ['esmaga', 50], ['acha', 8], ['mira', 240], ['pula', 12], ['equilibra', 12], ['conta', -900]]) got.push(...afterRound(s, g, { score, failed: false, spot: 1 }, ['gelo']));
+  for (let i = 0; i < 5; i++) for (const [g, score] of [['desvia', 12], ['batata', 1], ['pega', 20], ['naoaperta', -300], ['esmaga', 50], ['acha', 8], ['mira', 240], ['pula', 12], ['equilibra', 12], ['conta', -900], ['pescaria', 4], ['entrega', 4], ['capitais', 9], ['copos', 2], ['giragira', 13], ['voa', 13], ['labirinto', 990], ['corrida', 940], ['balao', 250], ['danca', 18], ['torre', 11], ['crono', -80]]) got.push(...afterRound(s, g, { score, failed: false, spot: 1 }, ['gelo']));
   assert.equal(hasSkin(s, 12), false);
   for (let i = 0; i < 15; i++) got.push(...afterRound(s, 'pula', { score: 1, failed: true, spot: null }));
   for (let i = 0; i < 9; i++) got.push(...afterMatch(s, { rounds: 1, won: true, humans: 1 }));
-  assert.deepEqual(ids(got).slice(-2), [16, 12]); assert.equal(new Set(ids(got)).size, 19); assert.ok(hasSkin(loadStats(JSON.stringify(s)), 12));
+  assert.deepEqual(ids(got).slice(-2), [16, 12]); assert.equal(new Set(ids(got)).size, 31); assert.ok(hasSkin(loadStats(JSON.stringify(s)), 12));
+});
+test('quem já era Lenda com 19 missões não perde a skin', () => {
+  const old = Object.fromEntries(MISSIONS.filter(m => m.id < 20 && m.id !== 12).map(m => [m.key, 99999])); assert.ok(hasSkin(loadStats(JSON.stringify(old)), 12));
+  old.moedas = 3; assert.equal(hasSkin(loadStats(JSON.stringify(old)), 12), false); assert.equal(hasSkin(loadStats(), 12), false);
 });

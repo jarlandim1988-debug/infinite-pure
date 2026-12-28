@@ -26,7 +26,12 @@ export class Stage {
     const n = 180; this.bits = Array.from({ length: n }, () => ({ life: 0, p: new T.Vector3(), v: new T.Vector3(), s: 1, r: 0 })); this.next = 0;
     this.dust = new T.InstancedMesh(new T.IcosahedronGeometry(0.13, 0), new T.MeshBasicMaterial({ toneMapped: false }), n); this.dust.frustumCulled = false; this.scene.add(this.dust);
     for (let i = 0; i < n; i++) { this.dust.setColorAt(i, new T.Color('#fff')); this.dust.setMatrixAt(i, new T.Matrix4().makeScale(0, 0, 0)); }
-    this.shake = 0; this.t = 0; this.sway = false;
+    this.shake = 0; this.t = 0; this.sway = false; this.mode = 'auto'; this.under = 0; // faixa de baixo reservada para os botões do celular
+  }
+  // auto: ajusta sozinho; alta: tudo ligado; leve: sem sombras e menos nítido
+  quality(mode) {
+    if (mode === this.mode) return; this.mode = mode; this.level = mode === 'leve' ? 3 : 0; this.slow = 0; const top = devicePixelRatio || 1;
+    this.dpr = mode === 'leve' ? Math.min(0.85, top) : Math.min(mode === 'alta' ? 2 : 1.75, top); this.sun.castShadow = mode !== 'leve'; this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
   }
   mount(el) { if (this.canvas.parentNode !== el) el.append(this.canvas); this.size = ''; }
   clear() {
@@ -36,7 +41,7 @@ export class Stage {
   }
   look(at, dir, w, h) { this.view = { at, dir, w, h }; }
   place() {
-    const p = this.canvas.parentNode, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return false;
+    const p = this.canvas.parentNode, w = p.clientWidth, h = p.clientHeight - (p.id === 'stage' ? this.under : 0); if (!w || h <= 0) return false;
     const key = w + 'x' + h + '@' + this.dpr; const fov = this.chase ? 54 : 34; if (key !== this.size || fov !== this.cam.fov) { this.size = key; this.cam.fov = fov; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
     if (this.chase) { const [from, to] = this.chase; this.cam.up.set(0, 1, 0); this.cam.position.copy(from); this.cam.lookAt(to); this.sun.position.set(to.x - 6, 14, to.z + 9); this.sun.target.position.copy(to); this.cam.updateMatrixWorld(); return true; }
     this.sun.position.set(-6, 14, 9); this.sun.target.position.set(0, 0, 0);
@@ -59,10 +64,11 @@ export class Stage {
     this.dust.instanceMatrix.needsUpdate = true;
     if (this.place()) this.r.render(this.scene, this.cam);
     // Aparelho lento: baixa a nitidez e, por fim, tira as sombras.
+    if (this.mode !== 'auto') return;
     this.slow = dt > 0.03 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
     if (this.slow > 1.5 && this.level < 3) { this.slow = 0; this.level++; this.dpr = Math.min(this.dpr, [1.75, 1.2, 1, 0.75][this.level]); if (this.level === 2) this.sun.shadow.mapSize.set(512, 512), this.sun.shadow.map?.dispose(), this.sun.shadow.map = null; if (this.level === 3) this.sun.castShadow = false; }
   }
-  aim(px, py) { const p = this.canvas.parentNode; this.ray.setFromCamera(new T.Vector2(px / p.clientWidth * 2 - 1, 1 - py / p.clientHeight * 2), this.cam); return this.ray.ray; }
+  aim(px, py) { const p = this.canvas.parentNode, h = p.clientHeight - (p.id === 'stage' ? this.under : 0); this.ray.setFromCamera(new T.Vector2(px / p.clientWidth * 2 - 1, 1 - py / h * 2), this.cam); return this.ray.ray; }
   ground(px, py, y = 0) { return this.aim(px, py).intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), new T.Vector3()); }
   hit(px, py, list) { this.aim(px, py); return this.ray.intersectObjects(list, false)[0]?.object ?? null; }
 }

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Infinite Pure</title>
-<meta name="claude:search" content="Infinite Pure é um jogo de festa em 3D com quinze minigames aleatórios e um modo de corrida de kart. O jogador escolhe entre cinco personagens, cumpre missões para liberar skins, cria uma sala com código para jogar com amigos ou treina contra robôs. Cada minigame dura poucos segundos e fica mais rápido; quem somar mais pontos vence. Visual colorido de desenho animado, parecido com WarioWare e Mario Party.">
+<meta name="claude:search" content="Infinite Pure é um jogo de festa em 3D com trinta minigames aleatórios e um modo de corrida de kart. O jogador escolhe entre cinco personagens, cumpre missões para liberar skins, cria uma sala com código para jogar com amigos ou treina contra robôs. Cada minigame dura poucos segundos e fica mais rápido; quem somar mais pontos vence. Visual colorido de desenho animado, parecido com WarioWare e Mario Party.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ff3d8b">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffd21f' stroke='%231c1230' stroke-width='3'/><circle cx='11' cy='14' r='2.5'/><circle cx='21' cy='14' r='2.5'/><path d='M9 19q7 9 14 0z'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <button id="mute" class="mini" type="button" aria-pressed="false">Som ligado</button>
@@ -30,6 +30,7 @@
     </form>
     <button id="practice" class="big white" type="button">Treinar com robôs</button>
     <button id="openMissions" class="big green" type="button">Missões e skins</button>
+    <button class="openSettings big white" type="button">Configurações</button>
     <p id="error" role="alert"></p>
   </div>
 </main>
@@ -68,6 +69,7 @@
     <div id="tutMods"></div>
     <button id="ready" class="big green" type="button">Pronto!</button>
     <p id="readyNote" role="status"></p>
+    <button class="openSettings mini" type="button">Ajustar botões</button>
   </div>
 </main>
 
@@ -88,9 +90,26 @@
     <button class="leave big white" type="button">Sair</button>
   </div>
 </main>
+<dialog id="settings" aria-labelledby="cfgTitle">
+  <h2 id="cfgTitle">Configurações</h2>
+  <div id="cfg-demo" aria-hidden="true"><button type="button" tabindex="-1" class="left">◀</button><button type="button" tabindex="-1" class="right">▶</button><button type="button" tabindex="-1" class="act">PULAR</button></div>
+  <label for="cfg-size">Tamanho dos botões <output id="out-size"></output></label>
+  <input id="cfg-size" type="range" min="60" max="160" step="5">
+  <div id="cfg-presets"><button type="button" data-size="75">Pequeno</button><button type="button" data-size="100">Normal</button><button type="button" data-size="130">Grande</button><button type="button" data-size="160">Enorme</button></div>
+  <label for="cfg-opacity">Visibilidade dos botões <output id="out-opacity"></output></label>
+  <input id="cfg-opacity" type="range" min="30" max="100" step="5">
+  <label class="check"><input id="cfg-swap" type="checkbox"> Trocar os botões de lado (canhoto)</label>
+  <label class="check"><input id="cfg-vibrate" type="checkbox"> Vibrar ao tocar</label>
+  <label for="cfg-volume">Volume dos sons <output id="out-volume"></output></label>
+  <input id="cfg-volume" type="range" min="0" max="100" step="5">
+  <span class="cap">Qualidade do 3D</span>
+  <div id="cfg-quality"><button type="button" data-q="auto">Automática</button><button type="button" data-q="alta">Alta</button><button type="button" data-q="leve">Leve</button></div>
+  <button id="cfg-close" class="big green" type="button">Pronto</button>
+  <button id="cfg-reset" class="mini" type="button">Voltar ao padrão</button>
+</dialog>
 <div id="toasts" role="status"></div>
-<script type="importmap">{"imports":{"./vendor/three.js":"./vendor/three.js?v=5","./js/rules.js":"./js/rules.js?v=5","./js/games.js":"./js/games.js?v=5","./js/host.js":"./js/host.js?v=5","./js/bots.js":"./js/bots.js?v=5","./js/net.js":"./js/net.js?v=5","./js/heroes.js":"./js/heroes.js?v=5","./js/props.js":"./js/props.js?v=5","./js/stage.js":"./js/stage.js?v=5","./js/arenas.js":"./js/arenas.js?v=5","./js/sound.js":"./js/sound.js?v=5","./js/flags.js":"./js/flags.js?v=5","./js/track.js":"./js/track.js?v=5","./js/race.js":"./js/race.js?v=5","./js/missions.js":"./js/missions.js?v=5"}}</script>
+<script type="importmap">{"imports":{"./vendor/three.js":"./vendor/three.js?v=6","./js/rules.js":"./js/rules.js?v=6","./js/games.js":"./js/games.js?v=6","./js/host.js":"./js/host.js?v=6","./js/bots.js":"./js/bots.js?v=6","./js/net.js":"./js/net.js?v=6","./js/heroes.js":"./js/heroes.js?v=6","./js/props.js":"./js/props.js?v=6","./js/stage.js":"./js/stage.js?v=6","./js/arenas.js":"./js/arenas.js?v=6","./js/sound.js":"./js/sound.js?v=6","./js/flags.js":"./js/flags.js?v=6","./js/track.js":"./js/track.js?v=6","./js/race.js":"./js/race.js?v=6","./js/kit.js":"./js/kit.js?v=6","./js/games2.js":"./js/games2.js?v=6","./js/words.js":"./js/words.js?v=6","./js/arenas2.js":"./js/arenas2.js?v=6","./js/settings.js":"./js/settings.js?v=6","./js/missions.js":"./js/missions.js?v=6"}}</script>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

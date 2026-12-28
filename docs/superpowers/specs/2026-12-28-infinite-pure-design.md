@@ -99,3 +99,10 @@ Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de v
 - Pedido: botões para celular e mais minigames.
 - Botões (`TOUCH` em `js/arenas.js`, `touchPad` em `js/app.js`): direcional para andar, ◀ ▶ para equilibrar e dirigir, FREIO e um botão grande de ação. Só aparecem em tela de toque; tocar na arena continua funcionando.
 - Novos: Cor certa!, Batatinha 1, 2, 3!, Memória! e Faz a conta!. São 15 minigames, além da corrida.
+
+## Versão 6: configurações, 30 minigames e 31 skins
+- Pedido: configurações para mudar o tamanho dos botões, mais skins e muito mais minigames.
+- Configurações (`js/settings.js`): tamanho de 60% a 160%, visibilidade, lado, vibração, volume e qualidade 3D. Abrem no início e no tutorial, e ficam guardadas no navegador.
+- Com o celular em pé, a arena sobe para não ficar atrás dos botões (`reserve` em `js/app.js`).
+- 15 minigames novos: regras em `js/games2.js`, arenas e textos em `js/arenas2.js`, peças comuns em `js/kit.js`.
+- 12 skins novas (20 a 31), cada uma com sua missão. Quem já tinha a Lenda dourada continua com ela.

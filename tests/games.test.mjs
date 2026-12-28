@@ -6,11 +6,12 @@ const round = (game, o = {}) => ({ game, seed: 7, speed: 1, mods: [], ...o });
 import { track, TRACKS, HALF, WALL } from '../js/track.js'; import { COUNTRIES } from '../js/flags.js'; import { existsSync } from 'node:fs';
 import { simulate } from '../js/bots.js'; import { rng } from '../js/rules.js';
 test('robôs: passam às vezes, falham às vezes, e a gravação cabe no tempo', () => {
-  const top = { speed: 1.06 ** 9, mods: MODS };
-  for (const game of ['desvia', 'pega', 'pula', 'equilibra', 'esmaga', 'naoaperta', 'conta', 'acha', 'mira', 'bandeiras', 'corcerta', 'batatinha', 'memoria', 'contas']) {
-    const wins = l => { let k = 0; for (let seed = 0; seed < 60; seed++) { const r = simulate(round(game, { seed, ...l }), rng(seed + 999)); k += !r.result.failed; assert.ok(r.at <= DURATION[game] + .1, game); assert.ok(r.frames.length < 140 && r.frames.every(f => f.d.every(Number.isFinite))); } return Math.round(k / 60 * 100); };
-    const easy = wins({}), hard = wins(top); console.log(game, easy, hard); assert.ok(easy >= 45, game + easy); assert.ok(hard >= 8, game + hard);
+  const top = { speed: 1.06 ** 9, mods: MODS }, bad = [];
+  for (const game of ['desvia', 'pega', 'pula', 'equilibra', 'esmaga', 'naoaperta', 'conta', 'acha', 'mira', 'bandeiras', 'corcerta', 'batatinha', 'memoria', 'contas', 'bolas', 'entrega', 'labirinto', 'voa', 'torre', 'giragira', 'balao', 'pescaria', 'lenhador', 'cortrocada', 'capitais', 'letra', 'copos', 'danca', 'crono']) {
+    const wins = l => { let k = 0; for (let seed = 0; seed < 60; seed++) { const r = simulate(round(game, { seed, ...l }), rng(seed + 999)); k += !r.result.failed; assert.ok(r.at <= DURATION[game] + .1, game); assert.ok(r.frames.length < 215 && r.frames.every(f => f.d.every(Number.isFinite))); } return Math.round(k / 60 * 100); };
+    const easy = wins({}), hard = wins(top); console.log(game, easy, hard); if (easy < 45 || hard < 8) bad.push(game);
   }
+  assert.deepEqual(bad, []);
 });
 test('Desvia!: parado quase sempre perde', () => { let k = 0; for (let seed = 0; seed < 100; seed++) k += run(createGame(round('desvia', { seed }))).failed; console.log('parado', k); assert.ok(k > 80); });
 test('Não aperta!: cedo e tarde falham, na hora vale o tempo', () => {
@@ -104,3 +105,13 @@ test('Memória!: repetir certo cresce, errar não conta', () => {
   let k = 0; const g = createGame(round('memoria')); run(g, g => !g.showing && ++k % 20 === 0 ? { choice: g.seq[g.at] } : {}); assert.ok(g.found >= 3); assert.equal(g.seq.length, g.found + 2);
   assert.equal(run(createGame(round('memoria')), g => !g.showing ? { choice: (g.seq[g.at] + 1) % 4 } : {}).score, 0);
 });
+test('jogos novos: parado não vence, e acabam no tempo', () => {
+  for (const game of ['bolas', 'entrega', 'labirinto', 'voa', 'torre', 'giragira', 'balao', 'pescaria', 'lenhador', 'cortrocada', 'capitais', 'letra', 'copos', 'danca', 'crono']) {
+    let k = 0; for (let seed = 0; seed < 40; seed++) { const g = createGame(round(game, { seed })); let n = 0; while (!g.done && n++ < 2600) g.update(dt, idle); assert.ok(g.done && g.t <= DURATION[game] + .1, game + g.t); k += g.result().failed; }
+    assert.ok(k >= (game === 'bolas' ? 24 : 40), game + ' ' + k);
+  }
+});
+test('perguntas novas: 4 opções diferentes com a certa', () => {
+  for (const game of ['cortrocada', 'capitais', 'letra']) for (let seed = 0; seed < 50; seed++) run(createGame(round(game, { seed, speed: 1.5 })), g => { assert.equal(new Set(g.options).size, 4, game); assert.ok(g.options.includes(g.right)); if (game === 'letra') assert.equal(g.q.text.replace('_', g.right), g.q.word); return { choice: g.options.indexOf(g.right) }; });
+});
+test('Labirinto!: sempre tem saída', () => { for (let seed = 0; seed < 300; seed++) { const g = createGame(round('labirinto', { seed })); assert.notEqual(g.route(), undefined); } });

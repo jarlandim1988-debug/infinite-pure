@@ -1,4 +1,5 @@
-let ctx, muted = false;
+let ctx, muted = false, volume = 1;
+export const setVolume = v => { volume = v; };
 try { muted = localStorage.getItem('ip-mudo') === '1'; } catch {}
 export const isMuted = () => muted;
 export function toggleMute() { muted = !muted; try { localStorage.setItem('ip-mudo', muted ? '1' : '0'); } catch {} return muted; }
@@ -6,7 +7,8 @@ addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, t
 function wake() { try { ctx ??= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch {} }
 
 function tone(from, to, dur, type = 'square', vol = 0.08, wait = 0) {
-  if (muted || !ctx || ctx.state !== 'running') return;
+  vol *= volume;
+  if (muted || vol < 0.002 || !ctx || ctx.state !== 'running') return;
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + wait;
   o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);

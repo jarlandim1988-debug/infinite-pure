@@ -1,5 +1,5 @@
 # Infinite Pure
-Jogo de festa online em 3D: quinze minigames aleatórios e um modo de corrida de kart. Quem fizer mais pontos ganha.
+Jogo de festa online em 3D: trinta minigames aleatórios e um modo de corrida de kart. Quem fizer mais pontos ganha.
 
 **Jogar:** https://jarlandim1988-debug.github.io/infinite-pure/
 
@@ -8,7 +8,8 @@ Jogo de festa online em 3D: quinze minigames aleatórios e um modo de corrida de
 - **Testar treino, missões e skins:** `node tests/solo.mjs <pasta das capturas>`.
   Com `corrida` no fim, testa uma corrida inteira; no `e2e`, os dois últimos argumentos são a porta e o modo.
 - **Testar partida online:** `node tests/e2e.mjs <node_modules com "peer"> <pasta das capturas>`.
-- **Testar botões do celular:** `node tests/touch.mjs <pasta das capturas> [porta] [jogos]`.
+- **Testar botões do celular:** `node tests/touch.mjs <pasta das capturas> [porta] [jogos] [tamanho %] [largura] [altura]`.
+- **Testar configurações:** `node tests/settings-ui.mjs <pasta das capturas>`.
 - **Ver personagens e arenas:** abra `tests/sheet.html` e `tests/arenas.html` no servidor local.
 - Ao mudar `js/`, `css/` ou `vendor/`, aumente o `?v=` no `index.html`.
 

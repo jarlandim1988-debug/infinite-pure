@@ -8,7 +8,7 @@ const b = await chromium.launch(), errors = [];
 try {
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage(); p.on('pageerror', e => errors.push(e.stack));
   await p.clock.install(); await p.goto(`http://localhost:${PORT}/`); await p.fill('#name', 'Ana'); await p.clock.runFor(500); await p.screenshot({ path: out + '/s1-inicio.png' });
-  await p.click('#openMissions'); assert.equal(await p.locator('#missionList li').count(), 20); assert.equal(await p.locator('#missionList button:enabled').count(), 1); await p.click('#missions .leave');
+  await p.click('#openMissions'); assert.equal(await p.locator('#missionList li').count(), 32); assert.equal(await p.locator('#missionList button:enabled').count(), 1); await p.click('#missions .leave');
   let k = 0;
   if (!RACE) {
   await p.click('#practice'); await p.click('#rounds button:nth-child(10)'); await p.click('#start');

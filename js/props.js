@@ -26,6 +26,13 @@ const MAKE = {
   turbo: p => { p.add(box(2.6, .05, 2.6, .02), '#2b6bff', [0, .04, 0]); for (const z of [-.75, 0, .75]) for (const k of [-1, 1]) p.add(box(.95, .06, .28, .02), '#5ff4ff', [k * .36, .08, z], { r: [0, k * .7, 0], glow: true }); },
   pinheiro: p => { p.add(cyl(.16, .2, .6), '#7a5638', [0, .3, 0]); for (const [y, r] of [[1, .95], [1.6, .75], [2.15, .5]]) p.add(cone(r, 1, 10), '#3f9e86', [0, y, 0]).add(cone(r * .72, .5, 10), '#ffffff', [0, y + .27, 0]); },
   rocha: p => p.add(new T.IcosahedronGeometry(.9, 0), '#4a3a4e', [0, .5, 0]).add(new T.IcosahedronGeometry(.6, 0), '#5c4860', [.7, .3, .3]).add(new T.IcosahedronGeometry(.28, 0), '#ff7a1a', [-.3, 1.1, .5], { glow: true }),
+  bola: p => { p.ball('#ff3d5a', [0, 0, 0], 1); for (const r of [0, H]) p.add(new T.TorusGeometry(.95, .13, 8, 32), '#ffffff', [0, 0, 0], { r: [0, r, 0] }); p.add(new T.TorusGeometry(.95, .13, 8, 32), '#ffd21f', [0, 0, 0], { r: [H, 0, 0] }); },
+  casa: p => p.add(box(1.5, 1.1, 1.3, .06), '#fff3dc', [0, .55, 0]).add(cone(1.25, .9, 4), '#ff5a4b', [0, 1.5, 0], { r: [0, Math.PI / 4, 0] }).add(box(.42, .7, .08), '#8a5a34', [0, .36, .66]).add(box(.3, .3, .08), '#8fdcff', [.45, .68, .66]).add(box(.3, .3, .08), '#8fdcff', [-.45, .68, .66]).add(box(.22, .5, .22), '#b0563f', [.45, 1.65, 0]),
+  machado: p => p.add(cyl(.055, .065, 1.3), '#b07a45', [0, .5, 0]).add(box(.12, .42, .5, .03), '#c9d1e4', [0, 1.02, .22]).add(box(.14, .3, .2, .03), '#e8202c', [0, 1.02, -.08]),
+  vara: p => p.limb('#9a6a3c', [0, 0, 0], [0, 1.9, 0], .05, .02).add(cyl(.1, .1, .16), '#38b6ff', [0, .3, 0], { r: [0, 0, H] }),
+  boia: p => p.ball('#ff2f45', [0, .1, 0], [.34, .3, .34]).ball('#ffffff', [0, -.06, 0], [.33, .26, .33]).add(cyl(.05, .05, .4), '#ffd21f', [0, .5, 0]),
+  peixe: p => p.ball('#ff9a2e', [0, 0, 0], [.5, .28, .16]).add(cone(.26, .36, 4), '#ff7a1a', [-.58, 0, 0], { r: [0, 0, -H], s: [1, 1, .3] }).ball('#ffffff', [.28, .07, .12], .08).ball('#17131f', [.3, .07, .18], .045).add(cone(.14, .24, 4), '#ff7a1a', [0, .28, 0], { s: [1, 1, .3] }),
+  copo: p => p.add(new T.CylinderGeometry(.62, .86, 1.5, 28, 1, true), '#ff3d5a', [0, .75, 0]).add(cyl(.62, .62, .08, 28), '#d6243f', [0, 1.5, 0]).add(ring(.86, .07), '#ffd21f', [0, .07, 0], { r: [H, 0, 0] }).add(cyl(.755, .775, .16, 28), '#ffffff', [0, .72, 0]),
   seta: p => p.add(cone(.24, .42, 4), '#ffd21f', [0, 0, 0], { r: [Math.PI, 0, 0], glow: true }),
 };
 const cache = {};

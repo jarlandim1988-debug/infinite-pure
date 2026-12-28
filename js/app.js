@@ -4,11 +4,12 @@ import { createGame } from './games.js';
 import { cleanCode, cleanName, DURATION, TIMES } from './rules.js';
 import { HEROES, COLORS } from './heroes.js';
 import { Stage, portrait } from './stage.js';
-import { INFO, MOD_INFO, MOD_TIP, GUIDE, TOUCH, ROULETTE, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
+import { INFO, MOD_INFO, MOD_TIP, GUIDE, TOUCH, ROULETTE, MORE, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
 import { autopilot } from './bots.js';
 import { TRACKS } from './track.js';
 import { MISSIONS, loadStats, progress, isDone, hasSkin, afterRound, afterMatch } from './missions.js';
-import { sfx, toggleMute, isMuted } from './sound.js';
+import { setupSettings, buzz } from './settings.js';
+import { sfx, setVolume, toggleMute, isMuted } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
@@ -137,7 +138,7 @@ function handle(m) {
     case 'lobby': s.players = m.players; s.rounds = m.rounds; s.mode = m.mode; s.rows = null; stopPlay(); return drawLobby();
     case 'round': lastMods = m.mods.filter(k => MOD_INFO[k].games.includes(m.game)); return startRound(m);
     case 'bomb': if (play?.round.n === m.n && play.game.bomb) { play.game.bomb(m); if (m.holder === s.me) sfx.order(); else sfx.tick(); } return;
-    case 'boom': if (play?.round.n === m.n && play.game.explode) { play.game.explode(m.holder); sfx.boom(); navigator.vibrate?.(200); } return;
+    case 'boom': if (play?.round.n === m.n && play.game.explode) { play.game.explode(m.holder); sfx.boom(); buzz(200); } return;
     case 'ready': if (play?.round.n === m.n) { play.ready = m.ids; drawReady(); } return;
     case 'go': if (play?.round.n === m.n) play.goAt = performance.now(); return;
     case 'act': if (play?.round.n === m.n && play.game.traps) { const g = play.game; if (m.d.length === 2) g.traps.push({ k: m.k, x: m.d[0], z: m.d[1], mine: m.id === s.me, at: g.t }); else g.traps = g.traps.filter(q => q.k !== m.d[0]); } return;
@@ -204,7 +205,7 @@ function touchPad(game) {
   const box = $('pad'), kinds = (touch && TOUCH[game]) || []; box.replaceChildren(); box.className = kinds.join(' '); $('stage').classList.toggle('pads', kinds.length > 0);
   const add = (text, cls, down, up = () => {}, name = text) => {
     const b = el('button', text, cls); b.type = 'button'; b.setAttribute('aria-label', name); const ids = new Set();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch {} ids.add(e.pointerId); b.classList.add('on'); down(e); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch {} ids.add(e.pointerId); b.classList.add('on'); buzz(12); down(e); });
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, e => { if (ids.delete(e.pointerId) && !ids.size) { b.classList.remove('on'); up(); } });
     b.addEventListener('contextmenu', e => e.preventDefault()); box.append(b); return b;
   };
@@ -215,11 +216,21 @@ function touchPad(game) {
       stick.addEventListener('pointermove', e => { if (stick.classList.contains('on')) move(e); });
     } else if (k === 'lados' || k === 'volante') {
       const on = { l: 0, r: 0 }, set = () => { btn.x = on.r - on.l; };
-      add('◀', 'left', () => { on.l = 1; set(); }, () => { on.l = 0; set(); }, 'Esquerda'); add('▶', 'right', () => { on.r = 1; set(); }, () => { on.r = 0; set(); }, 'Direita');
+      add('◀', 'left', () => { on.l = 1; navX = -1; set(); }, () => { on.l = 0; set(); }, 'Esquerda'); add('▶', 'right', () => { on.r = 1; navX = 1; set(); }, () => { on.r = 0; set(); }, 'Direita');
+    } else if (k === 'danca') {
+      for (const [t, name, x, y] of [['◀', 'Esquerda', -1, 0], ['▼', 'Baixo', 0, 1], ['▲', 'Cima', 0, -1], ['▶', 'Direita', 1, 0]]) add(t, 'step', () => { navX = x; navY = y; }, () => {}, name);
     } else if (k === 'freio') add('FREIO', 'brake', () => { btn.y = 1; }, () => { btn.y = 0; });
     else add(k, 'act', () => { btn.hold = true; if (play?.phase === 'jogo' && k !== 'CORRER') { presses++; } }, () => { btn.hold = false; });
   }
+  reserve();
 }
+
+// Com o celular em pé, a arena sobe para não ficar atrás dos botões.
+function reserve() {
+  const box = $('stage'), first = $('pad').querySelector('button'), tall = box.clientHeight > box.clientWidth, on = first && tall && play?.round.game !== 'corrida';
+  const px = on ? Math.round(Math.min(box.clientHeight * 0.42, first.offsetHeight + 26)) : 0; if (stage) stage.under = px; box.style.setProperty('--under', px + 'px');
+}
+addEventListener('resize', reserve);
 
 // Texto grande por cima da arena
 let hudKey = '';
@@ -260,11 +271,12 @@ function frame(now, dt) {
   let at = null;
   if (pointer.x != null) at = arena.point ? arena.point(pointer.x, pointer.y) : { x: pointer.x / box.clientWidth * 1000, y: 0 };
   if (tap && arena.pick) choice = arena.pick(...tap);
+  if (tap && arena.sides) navX = tap[0] < box.clientWidth / 2 ? -1 : 1;
   const steer = arena.race && held && pointer.x != null ? Math.sign(pointer.x - box.clientWidth / 2) : 0; // na corrida, segurar um lado da tela vira
   while (play?.acc >= 1 / 120) {
     play.acc -= 1 / 120;
-    game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a') || btn.x || steer, hold: btn.hold || has(' ', 'Enter') || (held && round.game === 'batatinha'), item: useItem, dy: has('ArrowDown', 's') - has('ArrowUp', 'w') || btn.y, x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
-    if (presses && (['esmaga', 'pula', 'mira'].includes(round.game) || (round.game === 'batata' && game.holder === s.me))) sfx.tap();
+    game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a') || btn.x || steer, hold: btn.hold || has(' ', 'Enter') || (held && ['batatinha', 'balao'].includes(round.game)), item: useItem, dy: has('ArrowDown', 's') - has('ArrowUp', 'w') || btn.y, x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
+    if (presses && (['esmaga', 'pula', 'mira', 'voa', 'giragira'].includes(round.game) || (round.game === 'batata' && game.holder === s.me))) sfx.tap();
     clearInput();
     if (game.event) sfx[game.event]();
     if (game.drop) s.send?.({ type: 'act', n: round.n, d: game.drop.map(v => Math.round(v * 100) / 100) });
@@ -326,7 +338,7 @@ function item(kind) { if (kind === itemKey) return; itemKey = kind; const b = $(
 
 // Pontos ao vivo de cada um, embaixo da arena
 function tally(id, d) {
-  const i = { pega: 2, esmaga: 0, acha: 0, mira: 1, bandeiras: 0, contas: 0, memoria: 0 }[play.round.game]; if (i == null) return;
+  const i = { pega: 2, esmaga: 0, acha: 0, mira: 1, bandeiras: 0, contas: 0, memoria: 0 }[play.round.game] ?? MORE[play.round.game]?.tally; if (i == null) return;
   const e = [...$('strip').children].find(x => x.dataset.id === String(id)); if (e) e.querySelector('strong').textContent = d[i];
 }
 function drawStrip() {
@@ -342,8 +354,9 @@ function drawStrip() {
 const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's', 'Enter'];
 const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
 addEventListener('keydown', e => {
+  if ($('settings').open) return;
   if (play?.phase === 'tutorial') { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); sendReady(); } return; }
-  if (['conta', 'bandeiras', 'contas', 'memoria'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
+  if (['conta', 'bandeiras', 'contas', 'memoria', 'cortrocada', 'capitais', 'letra', 'copos'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
   if (!play || !GAME_KEYS.includes(keyOf(e)) || (e.target.closest?.('button') && !e.target.closest('#stage'))) return;
   e.preventDefault();
   if (e.repeat) return;
@@ -366,6 +379,7 @@ function clearInput() { presses = confirm = navX = navY = 0; tap = choice = null
 const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 function detail(r, game) {
   if (r.gone) return 'Saiu';
+  if (MORE[game]) return r.failed ? MORE[game].bad : MORE[game].ok(r.score);
   if (r.failed) return { desvia: 'Achatado', batata: 'Explodiu', naoaperta: 'Errou a hora', pega: 'Ficou sem moedas', esmaga: 'Fraquinho', pula: 'Tropeçou', equilibra: 'Quebrou tudo', conta: 'Errou a conta', acha: 'Achou poucos', bandeiras: 'Acertou poucas', contas: 'Errou as contas', memoria: 'Esqueceu tudo', corcerta: 'Caiu', batatinha: 'Não chegou', corrida: 'Ficou para trás', mira: 'Mira ruim' }[game];
   return { desvia: 'Sobreviveu', batata: 'Escapou', naoaperta: `${(-r.score / 1000).toFixed(2).replace('.', ',')} s`, pega: `${r.score} moedas`, esmaga: `${r.score} toques`, pula: 'Pulou tudo', equilibra: 'Não caiu', conta: `Acertou em ${(-r.score / 1000).toFixed(1).replace('.', ',')} s`, acha: `Achou ${r.score}`, bandeiras: `${r.score} bandeiras`, contas: `${r.score} contas`, memoria: `${r.score} sequências`, corcerta: 'Ficou de pé', batatinha: r.score > 500 ? `Chegou em ${(1000 - r.score).toFixed(1).replace('.', ',')} s` : 'Quase chegou', corrida: r.score > 500 ? clock(1000 - r.score) : 'Não terminou', mira: `${r.score} pontos` }[game];
 }
@@ -420,6 +434,7 @@ function drawMissions() {
 }
 $('openMissions').onclick = () => { show('missions'); drawMissions(); };
 
+setupSettings(c => { setVolume(c.volume / 100); stage?.quality(c.quality); if (play) reserve(); });
 show('home');
 if (!stage) { $('error').textContent = 'Este aparelho não consegue mostrar 3D. Tente atualizar o navegador ou usar outro aparelho.'; for (const b of document.querySelectorAll('#home .big')) b.disabled = true; }
 

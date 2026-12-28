@@ -5,6 +5,7 @@ import { prop, island, log, fence } from './props.js';
 import { actor, label, isCalm } from './stage.js';
 import { FIELD, TILE_COLORS } from './games.js';
 import { race } from './race.js';
+import { install } from './arenas2.js';
 
 export const INFO = {
   desvia: { name: 'Desvia!', hint: 'Corra e fuja das sombras: vai cair coisa do céu', bg: '#38b6ff', sky: '#a5e3ff' },
@@ -24,8 +25,7 @@ export const INFO = {
   contas: { name: 'Faz a conta!', hint: 'Quanto dá?', bg: '#2fae7a', sky: '#c4f5da' },
   corrida: { name: 'Corrida!', hint: 'Três voltas: chegue na frente', bg: '#4db8ff', sky: '#d8f3ff' },
 };
-export const ROULETTE = Object.keys(INFO).filter(g => g !== 'corrida');
-const ALL = ROULETTE;
+
 // Tela de tutorial: objetivo, dica e comandos no PC e no celular.
 const MOVE = { pc: [['← ↑ ↓ →', 'mexer'], ['Mouse', 'ir até o cursor']], cel: [['Direcional', 'mexer'], ['Arraste o dedo', 'ir até ele']] }, PRESS = (o, cel) => ({ pc: [['Espaço', o], ['Clique', o]], cel: [[cel, o]] });
 export const GUIDE = {
@@ -48,12 +48,6 @@ export const GUIDE = {
 };
 export const TOUCH = { desvia: ['anda'], pega: ['anda'], corcerta: ['anda'], equilibra: ['lados'], corrida: ['volante', 'freio'], pula: ['PULAR'], esmaga: ['MARTELAR'], batata: ['PASSAR'], naoaperta: ['APERTAR'], mira: ['JOGAR'], batatinha: ['CORRER'] };
 export const MOD_TIP = { invertido: 'esquerda vira direita', girando: 'a câmera não para', gelo: 'você escorrega', gigante: 'tudo maior' };
-export const MOD_INFO = {
-  invertido: { name: 'Controles invertidos', games: ['desvia', 'pega', 'corcerta', 'equilibra'] },
-  girando: { name: 'Câmera maluca', games: ALL },
-  gelo: { name: 'Gelo no chão', games: ['desvia', 'pega', 'corcerta'] },
-  gigante: { name: 'Tudo gigante', games: ['desvia', 'pega', 'batata', 'naoaperta', 'esmaga', 'pula', 'equilibra', 'acha', 'mira'] },
-};
 
 const X = x => (x - FIELD.w / 2) / 100, Z = y => (y - FIELD.h / 2) / 100;
 const ease = (dt, k = 12) => 1 - Math.exp(-dt * k);
@@ -337,6 +331,16 @@ ARENAS.memoria = (st, c) => {
     for (const h of acts) { const v = data(c, h, g)?.[0] ?? 0; if (v > h.n) { h.n = v; h.at = st.t; st.burst(h.root.position.x, 1.8, h.root.position.z, ['#2fe04f', '#ffffff', '#ffd21f'], 10); } h.pose(dt, st.t - h.at < .8 ? 'win' : bad && h.p.id === c.me.id ? 'ko' : 'idle'); }
     c.hud(bad ? 'ERROU!' : g.showing ? 'OLHA...' : 'REPETE!', `${g.found} ${g.found === 1 ? 'acerto' : 'acertos'}, mínimo ${g.need}`, bad ? '#ff4b4b' : g.showing ? '#ffd21f' : '#2fe04f');
   } };
+};
+// Junta os minigames de arenas2.js ao catálogo.
+export const MORE = install({ sky, row, field, data, ease, own, disc, X, Z, board, MOVE, PRESS });
+for (const [k, g] of Object.entries(MORE)) { INFO[k] = g; GUIDE[k] = { goal: g.goal, tip: g.tip, ...g.keys }; if (g.touch) TOUCH[k] = g.touch; ARENAS[k] = g.arena; }
+export const ROULETTE = Object.keys(INFO).filter(g => g !== 'corrida');
+export const MOD_INFO = {
+  invertido: { name: 'Controles invertidos', games: ['desvia', 'pega', 'corcerta', 'equilibra', 'bolas', 'entrega', 'labirinto'] },
+  girando: { name: 'Câmera maluca', games: ROULETTE },
+  gelo: { name: 'Gelo no chão', games: ['desvia', 'pega', 'corcerta', 'bolas', 'entrega'] },
+  gigante: { name: 'Tudo gigante', games: ['desvia', 'pega', 'batata', 'naoaperta', 'esmaga', 'pula', 'equilibra', 'acha', 'mira', 'bolas', 'entrega'] },
 };
 export function openArena(st, ctx) { st.clear(); st.sway = ctx.round.mods.includes('girando'); return ARENAS[ctx.round.game](st, ctx); }
 

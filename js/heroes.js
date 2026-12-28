@@ -65,8 +65,11 @@ const TINTS = {
   17: c => { const l = lum(c); c.set('#1d2b1f').lerp(new Color(c.r > c.g * 2.5 ? '#c25a7a' : '#a9cf86'), Math.min(1, l * 1.5 + 0.12)); },
   18: c => { const l = lum(c); c.set('#0c4fa8').lerp(new Color('#dff8ff'), Math.min(1, l * 1.4 + 0.18)); },
   19: c => { const l = lum(c), warm = c.r > c.b; c.set('#1a0838').lerp(new Color(warm ? '#ff2bd0' : '#1ff4ff'), Math.min(1, l * 1.8 + 0.05)); },
+  29: c => { const l = lum(c), hot = c.r > c.b * 1.6; c.set('#1f0f16').lerp(new Color(hot ? '#ff7a10' : '#6b3038'), Math.min(1, l * 1.9 + .04)); },
+  30: c => { const l = lum(c); c.set(c.g > c.r ? '#2a8fd0' : '#b3287a').lerp(new Color(c.g > c.r ? '#b8f3ff' : '#ffc4e6'), Math.min(1, l * 1.5 + .1)); },
+  31: c => { const l = lum(c); c.set('#0d0818').lerp(new Color('#5a3fa8'), Math.min(1, l * 1.1)); if (l > .82) c.set('#d8c8ff'); },
 };
-const SLOT = { 1: 'head', 2: 'head', 3: 'head', 4: 'head', 5: 'head', 6: 'eyes', 7: 'head', 8: 'eyes', 9: 'head', 10: 'head', 11: 'head', 13: 'head', 14: 'head', 16: 'head' };
+const SLOT = { 1: 'head', 2: 'head', 3: 'head', 4: 'head', 5: 'head', 6: 'eyes', 7: 'head', 8: 'eyes', 9: 'head', 10: 'head', 11: 'head', 13: 'head', 14: 'head', 16: 'head', 20: 'head', 21: 'head', 22: 'head', 23: 'head', 25: 'head', 26: 'head', 27: 'head', 28: 'head' };
 
 // Chapéus desenhados para uma cabeça de raio 1 com o topo em y = 0.
 function hat(P, skin, a) {
@@ -85,7 +88,24 @@ function hat(P, skin, a) {
   if (skin === 12) put(ring(.72, .09, 32), '#fff3a0', [0, .55, 0], { r: [Math.PI / 2, 0, 0], glow: true });
   if (skin === 13) { put(dome, '#a9b2c8', [0, -.5, 0], { s: [1.12, 1.1, 1.12] }); put(cyl(1.15, 1.15, .22, 28), '#c98a3a', [0, -.45, 0]); put(box(.18, .16, 2.2), '#c98a3a', [0, .45, 0]); for (const k of [-1, 1]) { P.limb('#fff3d6', at(k * 1.05, -.1, 0), at(k * 1.6, .1, 0), .2 * s, .17 * s); P.limb('#fff3d6', at(k * 1.6, .1, 0), at(k * 1.75, .75, 0), .17 * s, .04 * s); } }
   if (skin === 14) { put(cyl(.85, .82, .6, 28), '#ffffff', [0, 0, 0]); for (let i = 0; i < 7; i++) { const q = i / 7 * Math.PI * 2; put(BALL, '#ffffff', [Math.sin(q) * .55, .6, Math.cos(q) * .55], { s: .5 }); } put(BALL, '#ffffff', [0, .85, 0], { s: .55 }); }
+  if (skin === 20) { put(dome, '#241d30', [0, -.4, 0], { s: [1.05, .95, 1.05] }); for (let i = 0; i < 3; i++) { const q = i * 2.094 + 1.047; put(box(1.9, .62, .14), '#332a42', [Math.sin(q) * .95, -.12, Math.cos(q) * .95], { r: [-.25, q, 0] }); } put(ring(1.08, .07), '#ffd21f', [0, -.4, 0], { r: [Math.PI / 2, 0, 0] }); put(BALL, '#ffffff', [0, .05, 1.16], { s: [.2, .19, .1] }); put(box(.2, .12, .1), '#ffffff', [0, -.15, 1.16]); }
+  if (skin === 21) { put(cyl(1.45, 1.45, .1, 28), '#5a2fc2', [0, -.32, 0]); put(cone(.86, 1.5, 24), '#6a3bdb', [0, .42, 0]); put(cone(.36, .8, 16), '#6a3bdb', [.16, 1.3, 0], { r: [0, 0, -.5] }); put(cyl(.86, .88, .2, 28), '#ffd21f', [0, -.18, 0]); for (const [x, y, z] of [[.2, .2, .66], [-.32, .5, .42], [.08, .85, .36]]) put(new T.IcosahedronGeometry(.11, 0), '#ffe95a', [x, y, z], { glow: true }); }
+  if (skin === 22) { put(cyl(1.6, 1.6, .1, 32), '#a8652c', [0, -.3, 0], { s: [1.1, 1, .85] }); for (const k of [-1, 1]) put(BALL, '#a8652c', [k * 1.62, -.16, 0], { s: [.18, .2, .75] }); put(cyl(.62, .82, .85, 24), '#b8733a', [0, .12, 0]); put(BALL, '#b8733a', [0, .52, 0], { s: [.62, .18, .62] }); put(cyl(.84, .85, .16, 24), '#4a2a14', [0, -.18, 0]); }
+  if (skin === 23) { put(ring(.88, .23), '#ffffff', [0, -.32, 0], { r: [Math.PI / 2, 0, 0] }); put(cone(.88, 1.15, 24), '#e8202c', [0, .25, 0]); put(cone(.42, .95, 16), '#e8202c', [.38, .75, 0], { r: [0, 0, -1.15] }); put(BALL, '#ffffff', [.86, .82, 0], { s: .26 }); }
+  if (skin === 24) put(ring(.68, .08, 32), '#fff3a0', [0, .5, 0], { r: [Math.PI / 2, 0, 0], glow: true });
+  if (skin === 25) for (const k of [-1, 1]) { P.limb('#e0162b', at(k * .55, -.25, .1), at(k * .82, .25, .1), .2 * s, .15 * s); P.limb('#e0162b', at(k * .82, .25, .1), at(k * .7, .72, .1), .15 * s, .03 * s); }
+  if (skin === 26) for (const k of [-1, 1]) { P.limb('#17131f', at(k * .3, -.1, .2), at(k * .62, .75, .35), .05 * s, .05 * s); put(BALL, '#ffd21f', [k * .64, .82, .37], { s: .19 }); }
+  if (skin === 27) { put(cyl(.86, .92, .42, 28), '#1d2240', [0, -.28, 0]); put(box(2.1, .1, 2.1, .03), '#262c54', [0, 0, 0], { r: [0, .5, 0] }); put(BALL, '#ffd21f', [0, .08, 0], { s: .1 }); P.limb('#ffd21f', at(0, .08, 0), at(.95, .05, .5), .04 * s, .04 * s); put(cyl(.09, .13, .5), '#ffd21f', [.97, -.22, .52]); }
+  if (skin === 28) for (let i = 0; i < 8; i++) { const q = i / 8 * Math.PI * 2, x = Math.sin(q) * .95, z = Math.cos(q) * .95, k = ['#ff5a9a', '#ffffff', '#ffb01f', '#c77dff'][i % 4]; for (let j = 0; j < 5; j++) { const w = j * 1.257; put(BALL, k, [x + Math.cos(w) * .19 * Math.cos(q), -.25 + Math.sin(w) * .19, z - Math.cos(w) * .19 * Math.sin(q)], { s: .14 }); } put(BALL, '#ffd21f', [x * 1.1, -.25, z * 1.1], { s: .11 }); put(BALL, '#3fae4a', [Math.sin(q + .39) * .92, -.32, Math.cos(q + .39) * .92], { s: [.2, .09, .2] }); }
   if (skin === 16) put(ring(1.05, .16), '#ff8a1f', [0, -2.15, 0], { r: [Math.PI / 2, 0, 0], s: 1.15 });
+}
+// Asas nas costas: anjo, diabinho e abelha.
+function wings(P, skin, y, z) {
+  for (const k of [-1, 1]) {
+    if (skin === 24) for (const [x, h, l] of [[.42, .25, .5], [.62, .02, .44], [.7, -.24, .34]]) P.ball('#ffffff', [k * x, y + h, z - .05], [l, .15, .07], { r: [0, 0, k * .5] });
+    if (skin === 25) for (const [x, h, r] of [[.42, .18, .42], [.72, .1, .3]]) P.add(cone(r, r * 1.7, 3), '#8f0f1f', [k * x, y + h, z - .04], { r: [0, 0, k * -1.9], s: [1, 1, .16] });
+    if (skin === 26) for (const [x, h, l] of [[.42, .22, .42], [.38, -.1, .3]]) P.ball('#e6f8ff', [k * x, y + h, z - .06], [l, .2, .04], { r: [0, k * .3, k * .45] });
+  }
 }
 function eyewear(P, skin, e) {
   if (skin === 6) { for (const k of [-1, 1]) { P.add(box(.34, .25, .07, .06), '#ff3d8b', [e.x + k * e.gap, e.y, e.z + .1]); P.add(box(.27, .18, .05, .05), '#ffd21f', [e.x + k * e.gap, e.y, e.z + .14]); P.add(box(.05, .06, .5), '#ff3d8b', [e.x + k * (e.gap + .19), e.y + .04, e.z - .15]); } P.add(box(.2, .06, .06), '#ff3d8b', [e.x, e.y + .05, e.z + .1]); }
@@ -206,7 +226,7 @@ function plan(kind, skin) {
   if (!cache.has(key)) {
     const P = Object.fromEntries(['body', 'head', 'armL', 'armR', 'legL', 'legR'].map(k => [k, new Part(TINTS[skin])]));
     const info = BUILD[kind](P, skin), top = info.neck ? P.head : P.body;
-    if (skin) { hat(top, skin, info.hat); eyewear(top, skin, info.eye); }
+    if (skin) { hat(top, skin, info.hat); eyewear(top, skin, info.eye); wings(P.body, skin, info.arm[1] - .08, [-.42, -.5, -.3, -.33, -.55][kind]); }
     cache.set(key, { info, ...Object.fromEntries(Object.entries(P).map(([k, p]) => [k, p.build()])) });
   }
   return cache.get(key);
