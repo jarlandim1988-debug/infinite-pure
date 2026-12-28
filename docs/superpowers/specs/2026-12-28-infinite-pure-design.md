@@ -1,0 +1,74 @@
+# Infinite Pure: design
+
+Status: aprovado, com a retirada do modo Infinito. "Pedido" = o usuário disse. "Proposta" = escolha do Claude, pode mudar.
+
+## Intenção
+- Pedido: jogo caótico de minigames; a cada rodada sai um minigame aleatório; quem fizer mais pontos ganha; cada vez mais difícil; com amigos online; entrada por site com código de sala; quem cria a sala escolhe o número de partidas, no máximo 10.
+- Proposta: entrar deve levar segundos, sem conta e sem instalar nada.
+
+## Fora da primeira versão
+Contas, ranking mundial, chat, salas públicas, som gravado e o minigame "Empurra!" (sensível demais a atraso).
+
+O jogo fracassa se for difícil de entrar, se o minigame precisar de explicação longa ou se a conexão decidir quem ganha.
+
+## Abordagens
+1. **Site estático com conexão direta entre aparelhos (escolhida pelo usuário).** Sem conta para os amigos e sem servidor pago. Algumas redes bloqueiam; a sala acaba se o anfitrião sair.
+2. Página dentro do Claude: publicação simples, mas amigos precisariam de conta e convite.
+3. Roblox: online pronto, mas exige montar e testar no Roblox Studio.
+
+## Fluxo
+1. **Início:** nome, bonequinho, "Criar sala", "Entrar com código", "Treinar com robôs".
+2. **Sala de espera:** código de 4 letras, link para copiar, lista de jogadores. O anfitrião escolhe a duração e começa. De 2 a 8 jogadores.
+3. **Rodada:** roleta (2 s), ordem gigante (1,5 s), minigame (5 a 15 s), placar (3 s), próxima.
+4. **Fim:** pódio e "Jogar de novo" com a mesma sala.
+
+## Duração
+- Pedido: o anfitrião escolhe de 1 a 10 partidas. Cada "partida" é um minigame (uma rodada). Não há modo infinito.
+- Valor inicial: 5. Todos veem "Rodada 3 de 5".
+
+## Regras
+- Não há vidas nem eliminação: todos jogam todas as rodadas.
+- Pontos por colocação: 1º 100, 2º 70, 3º 50, demais 30; quem falha recebe 0. Empatados recebem o mesmo valor.
+- Vence quem tiver mais pontos; no empate, quem venceu mais rodadas; se persistir, vitória dividida.
+- O mesmo minigame não sai duas vezes seguidas.
+- No treino há 3 robôs; eles não entram em salas online.
+
+## Minigames
+| Nome | O que fazer | Falha quando | Colocação |
+|---|---|---|---|
+| Desvia! | mover para os lados e fugir do que cai | é atingido | tempo vivo |
+| Batata-bomba! | tocar para passar a bomba ao próximo | está com ela na explosão | os outros empatam em 1º |
+| Não aperta! | apertar só no verde; há sinais falsos | aperta antes ou não aperta | tempo de reação |
+| Pega tudo! | mover e pegar moedas, evitar falsas | termina com 0 ou menos | moedas |
+| Esmaga! | apertar o mais rápido possível | não atinge o mínimo | total de toques |
+
+Se só restar um jogador conectado, a bomba vai e volta de um robô.
+
+## Dificuldade
+- Velocidade 6% maior por rodada; o tempo de reação exigido também encolhe.
+- A cada 2 rodadas entra um modificador, e eles se acumulam: controles invertidos, tela girando, gelo no chão, tudo gigante. Depois dos 4, só a velocidade sobe.
+- A tela girando fica suave para quem pediu menos movimento no aparelho.
+
+## Conexão
+- O aparelho do anfitrião sorteia rodadas, soma pontos e manda o estado. Todos recebem a mesma semente, então veem os mesmos objetos.
+- Cada aparelho mede o resultado do próprio jogador e envia. Isso evita injustiça por atraso, mas permite trapaça; aceitável entre amigos.
+- Na Batata-bomba, o anfitrião decide quem está com a bomba.
+- Resultado que não chega em 3 s após o fim conta como falha.
+- Quem cai sai da partida com os pontos guardados. Novos jogadores entram só entre partidas.
+- Se o anfitrião sair, aparece um aviso e o placar final.
+- Código errado, sala cheia e rede bloqueada têm mensagens próprias.
+
+## Visual e controles
+- Colorido e exagerado: fundos chapados que mudam por minigame, letras enormes, bonecos com contorno grosso, tremor e confete. Tudo desenhado por código.
+- Celular: arrastar e tocar. PC: setas e espaço.
+- Efeitos sonoros simples gerados pelo navegador, com botão de mudo.
+
+## Como é feito (proposta)
+- Site estático em HTML, CSS e JavaScript, com Canvas; sem etapa de compilação.
+- PeerJS (WebRTC) para conectar, usando o serviço público gratuito dele para o encontro inicial.
+- Hospedagem no GitHub Pages, na conta do usuário.
+- Regras, sorteio e pontuação separados da tela, com testes automáticos; fluxo testado com vários navegadores.
+- O teste online de verdade, em redes diferentes, precisa ser feito pelo usuário com um amigo.
+
+## A cargo de quem constrói
+Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de velocidades.
