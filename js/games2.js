@@ -1,7 +1,7 @@
 // Mais minigames. Mesma receita de games.js: estado, update, snap (o que os amigos veem) e result.
 import { rng, DURATION } from './rules.js';
 import { W, clamp, FIELD, movePlayer, spot, mix, choose, quiz } from './kit.js';
-import { CAPITALS, WORDS, INKS } from './words.js';
+import { WORDS, INKS } from './words.js';
 
 const secs = t => Math.round(t * 100) / 100;
 
@@ -180,10 +180,6 @@ export function lenhador({ seed, speed }) {
 
 export function cortrocada({ seed }) {
   const rand = rng(seed); return quiz(DURATION.cortrocada, 4, () => { const [a, b, ...rest] = mix(INKS, rand); return { word: a[0], ink: b[1], right: b[0], options: mix([a[0], b[0], rest[0][0], rest[1][0]], rand) }; });
-}
-export function capitais({ seed, speed }) {
-  const rand = rng(seed), pool = CAPITALS.slice(0, Math.min(CAPITALS.length, Math.round(18 + (speed - 1) * 40))), deck = mix(pool, rand); let n = 0;
-  return quiz(DURATION.capitais, 3, () => { const [place, right] = deck[n++ % deck.length]; return { place, right, options: mix([right, ...mix(pool.filter(c => c[1] !== right), rand).slice(0, 3).map(c => c[1])], rand) }; });
 }
 export function letra({ seed }) {
   const rand = rng(seed), deck = mix(WORDS, rand); let n = 0;

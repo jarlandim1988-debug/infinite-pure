@@ -1,5 +1,5 @@
 # Infinite Pure
-Jogo de festa online em 3D: trinta minigames aleatórios e um modo de corrida de kart. Quem fizer mais pontos ganha.
+Jogo de festa online em 3D: vinte e nove minigames aleatórios e um modo de corrida de kart. Quem fizer mais pontos ganha.
 
 **Jogar:** https://jarlandim1988-debug.github.io/infinite-pure/
 

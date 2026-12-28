@@ -53,7 +53,7 @@ Object.assign(PILOTS, {
 });
 const quizBot = (g, r, m) => PILOTS.bandeiras(g, r, m);
 Object.assign(PILOTS, {
-  cortrocada: quizBot, capitais: quizBot, letra: quizBot,
+  cortrocada: quizBot, letra: quizBot,
   bolas(g, r, m) {
     if (g.t < (m.next ?? 0)) return m.to ?? {}; m.next = g.t + 0.1 + r() * 0.12; const p = g.p, risk = (x, y) => { let v = Math.hypot(x - 500, y - 380) * 0.12; for (const b of g.balls) { if (!g.live(b)) continue; const [bx, by] = g.at(b), along = b.dir === 0 ? x - bx : b.dir === 1 ? bx - x : b.dir === 2 ? y - by : by - y, off = Math.abs((b.dir < 2 ? y : x) - b.lane); if (along > -90 && along < 620 && off < b.r + p.r + 35) v += (900 - along) * (1 - off / 240); } return v; };
     let best = risk(p.x, p.y) - 25; m.to = { x: p.x, y: p.y }; for (let i = 0; i < 12; i++) { const a = r() * 6.28, l = 70 + r() * 190, x = Math.max(55, Math.min(945, p.x + Math.cos(a) * l)), y = Math.max(55, Math.min(705, p.y + Math.sin(a) * l)), v = risk(x, y) + l * 0.2; if (v < best) { best = v; m.to = { x, y }; } } return m.to;

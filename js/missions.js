@@ -26,7 +26,7 @@ export const MISSIONS = [
   { id: 24, skin: 'Anjo', title: 'Nas nuvens', desc: 'Chegue ao fim do Voa! 3 vezes', key: 'voos', goal: 3 },
   { id: 25, skin: 'Diabinho', title: 'Pé na tábua', desc: 'Fique em 1º em 3 corridas', key: 'corridas', goal: 3 },
   { id: 26, skin: 'Abelha', title: 'Fôlego de aço', desc: 'Faça 240 pontos em um Balão!', key: 'balao', goal: 240 },
-  { id: 27, skin: 'Formatura', title: 'Aluno nota 10', desc: 'Acerte 40 perguntas nos jogos de bandeiras, capitais, contas e letras', key: 'respostas', goal: 40 },
+  { id: 27, skin: 'Formatura', title: 'Aluno nota 10', desc: 'Acerte 40 perguntas nos jogos de bandeiras, contas e letras', key: 'respostas', goal: 40 },
   { id: 28, skin: 'Flores', title: 'Pé de valsa', desc: 'Acerte 16 passos em uma Dança!', key: 'passos', goal: 16 },
   { id: 29, skin: 'Lava', title: 'Arranha-céu', desc: 'Empilhe 10 blocos em uma Torre!', key: 'andares', goal: 10 },
   { id: 30, skin: 'Chiclete', title: 'Relógio suíço', desc: 'Erre por até 0,10 s no Cronômetro!', key: 'crono', goal: 1 },
@@ -73,7 +73,7 @@ export const afterRound = (stats, game, { score, failed, spot }, iceTrack = fals
   if (game === 'acha') s.achados = Math.max(s.achados, score);
   if (game === 'pescaria') s.peixes += score;
   if (game === 'entrega') s.entregas += score;
-  if (['bandeiras', 'capitais', 'contas', 'letra'].includes(game)) s.respostas += score;
+  if (['bandeiras', 'contas', 'letra'].includes(game)) s.respostas += score;
   if (game === 'copos') s.copos++;
   if (game === 'giragira') s.giras++;
   if (game === 'voa') s.voos++;

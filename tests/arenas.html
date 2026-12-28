@@ -3,7 +3,7 @@ import { Stage } from '../js/stage.js'; import { openArena, INFO, flagImage } fr
 const ap = {}, only = new URLSearchParams(location.search).get('so');
 await document.fonts.load('40px "Lilita One"');
 const q = new URLSearchParams(location.search), mods = q.get('caos') ? MODS : [], n = +(q.get('n') ?? 4), tall = q.get('alto'), st = new Stage(); st.dpr = 1;
-const at = { desvia: 4, batata: 3, naoaperta: 1.5, pega: 4, esmaga: 3, pula: 3.2, equilibra: 3, conta: 2.5, acha: 1.5, mira: 1.6, bandeiras: 3, corrida: 9, corcerta: 2, batatinha: 3, memoria: 1.1, contas: 2, bolas: 4, entrega: 3, labirinto: 5, voa: 5, torre: 6, giragira: 3, balao: 1.2, pescaria: 5, lenhador: 3, cortrocada: 1, capitais: 1, letra: 1, copos: 2, danca: 3.2, crono: 1.5 };
+const at = { desvia: 4, batata: 3, naoaperta: 1.5, pega: 4, esmaga: 3, pula: 3.2, equilibra: 3, conta: 2.5, acha: 1.5, mira: 1.6, bandeiras: 3, corrida: 9, corcerta: 2, batatinha: 3, memoria: 1.1, contas: 2, bolas: 4, entrega: 3, labirinto: 5, voa: 5, torre: 6, giragira: 3, balao: 1.2, pescaria: 5, lenhador: 3, cortrocada: 1, letra: 1, copos: 2, danca: 3.2, crono: 1.5 };
 const box = document.createElement('div'); box.style = `position:fixed;left:-9999px;width:360px;height:${tall ? 560 : 330}px`; document.body.append(box); st.mount(box);
 for (const img of ['br']) flagImage(img); // caminho relativo ao site
 for (const game of Object.keys(at)) {

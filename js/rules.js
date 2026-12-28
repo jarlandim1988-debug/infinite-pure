@@ -1,9 +1,9 @@
 // Regras puras: sorteio, dificuldade e pontuação. Nada aqui toca na tela.
 export const GAMES = ['desvia', 'batata', 'naoaperta', 'pega', 'esmaga', 'pula', 'equilibra', 'conta', 'acha', 'mira', 'bandeiras', 'corcerta', 'batatinha', 'memoria', 'contas',
-  'bolas', 'entrega', 'labirinto', 'voa', 'torre', 'giragira', 'balao', 'pescaria', 'lenhador', 'cortrocada', 'capitais', 'letra', 'copos', 'danca', 'crono'];
+  'bolas', 'entrega', 'labirinto', 'voa', 'torre', 'giragira', 'balao', 'pescaria', 'lenhador', 'cortrocada', 'letra', 'copos', 'danca', 'crono'];
 // Caos que os minigames sabem fazer. Fora das partidas desde a versão 8, a pedido do dono do jogo.
 export const MODS = ['invertido', 'girando', 'gelo', 'gigante'];
-export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmaga: 6, pula: 12, equilibra: 12, conta: 11, acha: 10, mira: 12, bandeiras: 14, corcerta: 15, batatinha: 16, memoria: 18, contas: 12, bolas: 12, entrega: 15, labirinto: 20, voa: 13, torre: 16, giragira: 13, balao: 14, pescaria: 15, lenhador: 10, cortrocada: 12, capitais: 14, letra: 12, copos: 20, danca: 14, crono: 12, corrida: 150 };
+export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmaga: 6, pula: 12, equilibra: 12, conta: 11, acha: 10, mira: 12, bandeiras: 14, corcerta: 15, batatinha: 16, memoria: 18, contas: 12, bolas: 12, entrega: 15, labirinto: 20, voa: 13, torre: 16, giragira: 13, balao: 14, pescaria: 15, lenhador: 10, cortrocada: 12, letra: 12, copos: 20, danca: 14, crono: 12, corrida: 150 };
 export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5, tutorial: 20, hurry: 20 };
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;

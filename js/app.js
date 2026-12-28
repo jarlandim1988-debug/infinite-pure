@@ -357,7 +357,7 @@ const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
 addEventListener('keydown', e => {
   if ($('settings').open) return;
   if (play?.phase === 'tutorial') { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); sendReady(); } return; }
-  if (['conta', 'bandeiras', 'contas', 'memoria', 'cortrocada', 'capitais', 'letra', 'copos'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
+  if (['conta', 'bandeiras', 'contas', 'memoria', 'cortrocada', 'letra', 'copos'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
   if (!play || !GAME_KEYS.includes(keyOf(e)) || (e.target.closest?.('button') && !e.target.closest('#stage'))) return;
   e.preventDefault();
   if (e.repeat) return;

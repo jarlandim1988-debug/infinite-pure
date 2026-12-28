@@ -114,3 +114,6 @@ Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de v
 ## Versão 8: sem eventos aleatórios
 - Pedido: tirar os eventos aleatórios. As partidas não sorteiam mais controles invertidos, câmera maluca, gelo no chão nem tudo gigante; só a velocidade sobe. O suporte continua no código (`MODS`), mas `buildMatch` sempre manda `mods: []`.
 - A missão da skin Congelado virou "Termine 3 corridas na pista Pico Gelado"; o progresso antigo vale.
+
+## Versão 9: sem Capitais!
+- Pedido: tirar o minigame Capitais!. São 29 minigames, além da corrida.
