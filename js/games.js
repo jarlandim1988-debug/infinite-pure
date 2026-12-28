@@ -1,48 +1,43 @@
-// Lógica dos minigames, em um mundo de 1000 x 1200. O desenho fica em view.js.
+// Lógica dos minigames, sem nada de tela. O desenho 3D fica em arenas.js.
 import { rng, DURATION } from './rules.js';
-export const W = 1000, H = 1200;
+export const W = 1000;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function movePlayer(p, input, dt, { max, mods, twoD }) {
-  const inv = mods.includes('invertido'), ice = mods.includes('gelo');
-  const sign = inv ? -1 : 1;
-  const grip = Math.min(1, (ice ? 3 : 30) * dt);
-  const axis = (pos, vel, dir, target, lo, hi) => {
-    let want = 0;
-    if (dir) want = dir * sign * max;
-    else if (target != null) {
-      const t = inv ? lo + hi - target : target;
-      want = clamp((t - p[pos]) / (ice ? 0.3 : 0.05), -max, max);
-    }
-    p[vel] += (want - p[vel]) * grip;
-    p[pos] += p[vel] * dt;
-    if (p[pos] < lo || p[pos] > hi) { p[pos] = clamp(p[pos], lo, hi); p[vel] *= ice ? -0.4 : 0; }
-  };
-  axis('x', 'vx', input.dx, input.x, p.r, W - p.r);
-  if (twoD) axis('y', 'vy', input.dy, input.y, p.r, H - p.r);
-}
-
-function desvia({ seed, speed, mods }) {
-  const rand = rng(seed), big = mods.includes('gigante') ? 1.3 : 1;
-  const drops = [];
-  for (let t = 0.3; t < DURATION.desvia - 0.6; t += 0.75 / speed) {
-    const kind = ['bigorna', 'piano', 'vaca'][Math.floor(rand() * 3)];
-    drops.push({ t, x: 60 + rand() * (W - 120), kind, r: 60 * big, spin: rand() * 2 - 1 });
+// Chão das arenas onde se anda livre: 1000 x 760, visto de cima.
+export const FIELD = { w: 1000, h: 760 };
+function movePlayer(p, input, dt, { max, mods }) {
+  const sign = mods.includes('invertido') ? -1 : 1, ice = mods.includes('gelo'), grip = Math.min(1, (ice ? 3 : 22) * dt);
+  let wx = 0, wy = 0;
+  if (input.dx || input.dy) { wx = input.dx * sign; wy = input.dy * sign; }
+  else if (input.x != null) {
+    wx = (sign < 0 ? FIELD.w - input.x : input.x) - p.x; wy = (sign < 0 ? FIELD.h - input.y : input.y) - p.y;
+    const d = Math.hypot(wx, wy), full = ice ? 160 : 45; wx /= Math.max(d, full); wy /= Math.max(d, full);
   }
+  const len = Math.max(1, Math.hypot(wx, wy));
+  for (const [pos, vel, want, hi] of [['x', 'vx', wx, FIELD.w], ['y', 'vy', wy, FIELD.h]]) {
+    p[vel] += (want / len * max - p[vel]) * grip; p[pos] += p[vel] * dt;
+    if (p[pos] < p.r || p[pos] > hi - p.r) { p[pos] = clamp(p[pos], p.r, hi - p.r); p[vel] *= ice ? -0.4 : 0; }
+  }
+}
+// Cada jogador começa em um ponto de uma roda, para ninguém nascer em cima de ninguém.
+const spot = ({ mods, slot = 0, slots = 1 }) => ({ x: FIELD.w / 2 + (slots > 1 ? Math.cos(slot / slots * 6.283) * 230 : 0), y: FIELD.h / 2 + (slots > 1 ? Math.sin(slot / slots * 6.283) * 170 : 0), vx: 0, vy: 0, r: mods.includes('gigante') ? 58 : 45 });
+
+// Coisas caem do céu; a sombra no chão avisa onde.
+function desvia(round) {
+  const { seed, speed, mods } = round;
+  const rand = rng(seed), big = mods.includes('gigante') ? 1.25 : 1, fall = 1.25 / speed, drops = [];
+  for (let t = 0.2; t + fall < DURATION.desvia - 0.2; t += 0.21 / speed) drops.push({ t, land: t + fall, x: 50 + rand() * (FIELD.w - 100), y: 50 + rand() * (FIELD.h - 100), kind: ['bigorna', 'piano', 'vaca'][Math.floor(rand() * 3)], r: 78 * big, turn: rand() * 6 });
   const g = {
-    p: { x: W / 2, y: H - 110, vx: 0, vy: 0, r: 46 * big }, drops, t: 0, done: false, dead: false,
-    y: d => -120 + (g.t - d.t) * 500 * speed,
+    p: spot(round), drops, fall, t: 0, done: false, dead: false,
     update(dt, input) {
       if (g.done) return;
-      g.t += dt;
-      movePlayer(g.p, input, dt, { max: 1000, mods });
-      for (const d of drops) {
-        if (g.t < d.t) break;
-        if (Math.hypot(d.x - g.p.x, g.y(d) - g.p.y) < (d.r + g.p.r) * 0.85) { g.dead = g.done = true; g.hit = d; return; }
-      }
+      const from = g.t; g.t += dt;
+      movePlayer(g.p, input, dt, { max: 620, mods });
+      for (const d of drops) if (d.land > from && d.land <= g.t && Math.hypot(d.x - g.p.x, d.y - g.p.y) < d.r + g.p.r * 0.5) { g.dead = g.done = true; return; }
       if (g.t >= DURATION.desvia) g.done = true;
     },
+    snap: () => [Math.round(g.p.x), Math.round(g.p.y), +g.dead],
     result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
   };
   return g;
@@ -73,24 +68,26 @@ function naoaperta({ seed, speed, mods }) {
       g.t += dt;
       if (g.t > goAt + window) { g.late = true; g.done = true; }
     },
+    snap: () => [g.done ? (g.ms == null ? 2 : 1) : 0],
     result: () => ({ score: g.ms == null ? 0 : -g.ms, failed: g.ms == null }),
   };
   return g;
 }
 
-function pega({ seed, speed, mods }) {
+function pega(round) {
+  const { seed, speed, mods } = round;
   const rand = rng(seed), big = mods.includes('gigante') ? 1.3 : 1, items = [];
   for (let t = 0; t < DURATION.pega - 0.8; t += 0.38 / speed) {
-    items.push({ t, x: 90 + rand() * (W - 180), y: 90 + rand() * (H - 180), fake: rand() < 0.32, life: 2.3 / speed, r: 44 * big, got: 0 });
+    items.push({ t, x: 60 + rand() * (FIELD.w - 120), y: 60 + rand() * (FIELD.h - 120), fake: rand() < 0.32, life: 2.3 / speed, r: 44 * big, got: 0 });
   }
   const g = {
-    p: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 46 * big }, items, t: 0, coins: 0, done: false, event: null,
+    p: spot(round), items, t: 0, coins: 0, done: false, event: null,
     // Falsas demoram um instante para valer, para não surgirem em cima de você.
     live: i => g.t >= i.t && g.t < i.t + i.life && !i.got,
     update(dt, input) {
       if (g.done) return;
       g.t += dt; g.event = null;
-      movePlayer(g.p, input, dt, { max: 1000, mods, twoD: true });
+      movePlayer(g.p, input, dt, { max: 680, mods });
       for (const i of items) {
         if (!g.live(i) || (i.fake && g.t < i.t + 0.4)) continue;
         if (Math.hypot(i.x - g.p.x, i.y - g.p.y) < i.r + g.p.r) {
@@ -99,6 +96,7 @@ function pega({ seed, speed, mods }) {
       }
       if (g.t >= DURATION.pega) g.done = true;
     },
+    snap: () => [Math.round(g.p.x), Math.round(g.p.y), g.coins],
     result: () => ({ score: g.coins, failed: g.coins <= 0 }),
   };
   return g;
@@ -113,6 +111,7 @@ function esmaga({ speed, mods }) {
       g.t += dt;
       if (g.t >= DURATION.esmaga) g.done = true;
     },
+    snap: () => [g.taps],
     result: () => ({ score: g.taps, failed: g.taps < g.need }),
   };
   return g;
@@ -131,6 +130,7 @@ function batata({ me, mods }) {
         if (g.taps === g.need) g.passed = g.seq;
       }
     },
+    snap: () => [g.taps],
     result: () => null,
   };
   return g;
@@ -156,6 +156,7 @@ function pula({ seed, speed, mods }) {
       for (const b of blocks) if (g.t >= b.t && Math.abs(g.bx(b) - g.x) < (b.w / 2 + g.r) * 0.8 && g.y < b.h * 0.85) { g.dead = g.done = true; return; }
       if (g.t >= DURATION.pula) g.done = true;
     },
+    snap: () => [Math.round(g.y), +g.dead],
     result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
   };
   return g;
@@ -177,6 +178,7 @@ function equilibra({ seed, speed, mods }) {
       if (Math.abs(g.a) > g.limit) { g.dead = g.done = true; return; }
       if (g.t >= DURATION.equilibra) g.done = true;
     },
+    snap: () => [Math.round(g.a * 100), +g.dead],
     result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
   };
   return g;
@@ -184,19 +186,19 @@ function equilibra({ seed, speed, mods }) {
 
 function mix(list, rand) { return list.map(v => [rand(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]); }
 
-// Opções tocáveis, com as setas e espaço como alternativa.
-function choose(g, input, cols, count, hit) {
+// Escolha pronta (toque ou número) ou setas e espaço em uma grade.
+function choose(g, input, cols, count) {
   if (input.navX || input.navY) {
     g.keys = true;
     const c = clamp(g.sel % cols + (input.navX || 0), 0, cols - 1), r = clamp(Math.floor(g.sel / cols) + (input.navY || 0), 0, count / cols - 1);
     g.sel = r * cols + c;
   }
-  if (input.tapAt) { g.keys = false; const i = hit(input.tapAt); return i >= 0 ? i : null; }
+  if (input.choice != null) { g.keys = false; return input.choice >= 0 && input.choice < count ? input.choice : null; }
   return input.confirm ? g.sel : null;
 }
 
 function conta({ seed, speed, mods }) {
-  const rand = rng(seed), kinds = mix([0, 1, 2, 3, 4, 5, 6, 7], rand).slice(0, 3), target = kinds[0];
+  const rand = rng(seed), kinds = mix([0, 1, 2, 3, 4], rand).slice(0, 3), target = kinds[0];
   const right = 4 + Math.floor(rand() * 5), others = 5 + Math.floor(rand() * 5);
   const cells = mix(Array.from({ length: 20 }, (_, i) => i), rand);
   const crowd = Array.from({ length: right + others }, (_, i) => ({
@@ -206,16 +208,16 @@ function conta({ seed, speed, mods }) {
   const g = {
     t: 0, done: false, target, right, crowd, look, options: [0, 1, 2, 3].map(i => low + i), sel: 0, keys: false, pick: null, late: false, big: mods.includes('gigante'),
     get asking() { return g.t >= look; },
-    at: i => ({ x: 270 + (i % 2) * 460, y: 560 + Math.floor(i / 2) * 300 }),
     update(dt, input) {
       if (g.done) return;
       if (g.asking) {
-        const i = choose(g, input, 2, 4, p => [0, 1, 2, 3].findIndex(i => Math.abs(p.x - g.at(i).x) < 210 && Math.abs(p.y - g.at(i).y) < 130));
+        const i = choose(g, input, 2, 4);
         if (i != null) { g.pick = i; g.done = true; return; }
       }
       g.t += dt;
       if (g.t >= look + time) { g.late = g.done = true; }
     },
+    snap: () => [g.done ? 1 : 0],
     result: () => { const ok = g.pick != null && g.options[g.pick] === right; return { score: ok ? -Math.round((g.t - look) * 1000) : 0, failed: !ok }; },
   };
   return g;
@@ -224,22 +226,22 @@ function conta({ seed, speed, mods }) {
 function acha({ seed, speed, mods }) {
   const rand = rng(seed);
   const board = () => {
-    const base = Math.floor(rand() * 8), type = ['boneco', 'cara', 'virado'][Math.floor(rand() * 3)];
-    return { base, type, odd: Math.floor(rand() * 16), other: (base + 1 + Math.floor(rand() * 7)) % 8 };
+    const base = Math.floor(rand() * 5), type = ['boneco', 'costas', 'skin'][Math.floor(rand() * 3)];
+    return { base, type, odd: Math.floor(rand() * 16), other: (base + 1 + Math.floor(rand() * 4)) % 5, skin: [2, 4, 11, 14, 13][Math.floor(rand() * 5)] };
   };
   const g = {
     t: 0, done: false, found: 0, need: Math.round(3 * speed), board: board(), since: 0, stun: 0, wrong: -1, sel: 0, keys: false, event: null, big: mods.includes('gigante'),
-    at: i => ({ x: 140 + (i % 4) * 240, y: 340 + Math.floor(i / 4) * 235 }),
     update(dt, input) {
       if (g.done) return;
       g.t += dt; g.event = null; g.stun = Math.max(0, g.stun - dt);
-      const i = choose(g, input, 4, 16, p => Array.from({ length: 16 }, (_, i) => g.at(i)).findIndex(c => Math.abs(p.x - c.x) < 118 && Math.abs(p.y - c.y) < 116));
+      const i = choose(g, input, 4, 16);
       if (i != null && !g.stun) {
         if (i === g.board.odd) { g.found++; g.board = board(); g.since = g.t; g.wrong = -1; g.event = 'moeda'; }
         else { g.wrong = i; g.stun = 0.8; g.event = 'falsa'; }
       }
       if (g.t >= DURATION.acha) g.done = true;
     },
+    snap: () => [g.found],
     result: () => ({ score: g.found, failed: g.found < g.need }),
   };
   return g;
@@ -261,6 +263,7 @@ function mira({ seed, speed, mods }) {
       g.a += dt * (2.1 + g.shots.length * 0.6) * speed; g.left -= dt;
       if (g.left <= 0) g.shoot(0);
     },
+    snap: () => [g.shots.length, g.total],
     result: () => ({ score: g.total, failed: g.total < g.need }),
   };
   return g;

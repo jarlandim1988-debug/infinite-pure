@@ -3,25 +3,26 @@
 <head>
 <meta charset="utf-8">
 <title>Infinite Pure</title>
-<meta name="claude:search" content="Infinite Pure é um jogo de festa com minigames aleatórios. O jogador escolhe um boneco, cumpre missões para liberar skins, cria uma sala com código para jogar com amigos ou treina contra robôs. Cada minigame dura poucos segundos e fica mais rápido; quem somar mais pontos vence. Visual colorido de desenho animado, parecido com WarioWare e Mario Party.">
+<meta name="claude:search" content="Infinite Pure é um jogo de festa em 3D com dez minigames aleatórios. O jogador escolhe entre cinco personagens, cumpre missões para liberar skins, cria uma sala com código para jogar com amigos ou treina contra robôs. Cada minigame dura poucos segundos e fica mais rápido; quem somar mais pontos vence. Visual colorido de desenho animado, parecido com WarioWare e Mario Party.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ff3d8b">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffd21f' stroke='%231c1230' stroke-width='3'/><circle cx='11' cy='14' r='2.5'/><circle cx='21' cy='14' r='2.5'/><path d='M9 19q7 9 14 0z'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <button id="mute" class="mini" type="button" aria-pressed="false">Som ligado</button>
 
 <main id="home" class="screen">
-  <canvas id="hero" aria-hidden="true"></canvas>
+  <div id="hero"></div>
   <div class="panel">
     <h1>Infinite Pure</h1>
     <p>Minigames aleatórios, cada vez mais rápidos. Quem fizer mais pontos ganha.</p>
     <label for="name">Seu nome</label>
     <input id="name" maxlength="12" autocomplete="off" placeholder="Como te chamam?">
-    <div id="avatars" role="radiogroup" aria-label="Escolha seu boneco"></div>
+    <div id="avatars" role="radiogroup" aria-label="Escolha seu personagem"></div>
+    <p id="who" role="status"></p>
     <button id="create" class="big yellow" type="button">Criar sala</button>
     <form id="joinForm">
       <input id="code" aria-label="Código da sala" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO">
@@ -36,7 +37,7 @@
 <main id="missions" class="screen" hidden>
   <div class="panel wide">
     <h2>Missões e skins</h2>
-    <canvas id="skinHero" role="img" aria-label="Seu boneco com a skin escolhida"></canvas>
+    <div id="skinHero" role="img" aria-label="Seu personagem com a skin escolhida"></div>
     <p id="missionCount"></p>
     <ul id="missionList"></ul>
     <p class="small">O progresso fica guardado neste navegador.</p>
@@ -59,12 +60,11 @@
 <main id="play" class="screen" hidden>
   <header><b id="roundNo"></b><b id="gameName"></b><button class="leave mini" type="button">Sair</button></header>
   <div id="time"><i></i></div>
-  <div id="stage"><canvas id="game"></canvas><div id="overlay" role="status"></div></div>
+  <div id="stage"><div id="hud"></div><div id="choices"></div><div id="overlay" role="status"></div></div>
   <div id="strip"></div>
 </main>
 
 <main id="board" class="screen" hidden>
-  <canvas id="confetti" aria-hidden="true"></canvas>
   <div class="panel wide">
     <h2 id="boardTitle"></h2>
     <p id="boardNote"></p>
@@ -75,8 +75,8 @@
   </div>
 </main>
 <div id="toasts" role="status"></div>
-<script type="importmap">{"imports":{"./js/rules.js":"./js/rules.js?v=2","./js/games.js":"./js/games.js?v=2","./js/host.js":"./js/host.js?v=2","./js/net.js":"./js/net.js?v=2","./js/art.js":"./js/art.js?v=2","./js/view.js":"./js/view.js?v=2","./js/sound.js":"./js/sound.js?v=2","./js/missions.js":"./js/missions.js?v=2"}}</script>
+<script type="importmap">{"imports":{"./vendor/three.js":"./vendor/three.js?v=3","./js/rules.js":"./js/rules.js?v=3","./js/games.js":"./js/games.js?v=3","./js/host.js":"./js/host.js?v=3","./js/bots.js":"./js/bots.js?v=3","./js/net.js":"./js/net.js?v=3","./js/heroes.js":"./js/heroes.js?v=3","./js/props.js":"./js/props.js?v=3","./js/stage.js":"./js/stage.js?v=3","./js/arenas.js":"./js/arenas.js?v=3","./js/sound.js":"./js/sound.js?v=3","./js/missions.js":"./js/missions.js?v=3"}}</script>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/app.js?v=2"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

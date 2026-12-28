@@ -1,13 +1,6 @@
-<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap"><body style="margin:0;background:#ddd"><canvas id="c" width="1800" height="1450"></canvas><script type="module">
-import { createGame, W } from '../js/games.js'; import { drawGame } from '../js/view.js'; import { buddy } from '../js/art.js'; import { MODS } from '../js/rules.js';
-await document.fonts.load('40px "Lilita One"'); const c = document.getElementById('c').getContext('2d'), me = { id: 'a', avatar: 1, skin: 11 };
-const list = [['pula', 1.45], ['equilibra', 1], ['conta', 2], ['conta', 5.2], ['acha', 2], ['mira', 1.2]];
-[[], MODS].forEach((mods, row) => list.forEach(([game, until], i) => {
-  const g = createGame({ game, seed: 5, speed: 1, mods }); let k = 0;
-  while (g.t < until && !g.done) g.update(1 / 60, { dx: 0, dy: 0, x: null, y: null, presses: game === 'pula' ? +(g.blocks.some(b => g.t >= b.t && g.bx(b) > g.x && g.bx(b) - g.x < 200) && !g.y) : game === 'mira' ? +(Math.abs(g.x - W / 2) < 60) : 0, navX: game === 'acha' && row && k++ === 5 ? 1 : 0 });
-  c.save(); c.translate(i * 300, row * 400); c.beginPath(); c.rect(0, 0, 296, 396); c.clip(); drawGame(c, 296, 396, g, { game, mods, speed: 1 }, me, [me]); c.restore();
-}));
-c.fillStyle = '#fff'; c.fillRect(0, 800, 1800, 650);
-for (let s = 0; s < 13; s++) for (let a = 0; a < 8; a++) buddy(c, 75 + s * 137, 865 + a * 80, 26, a, { skin: s });
-document.title = 'ok';
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#cfc8dd"><div id="s" style="width:1700px;height:640px"></div><div id="p" style="display:grid;grid-template-columns:repeat(20,85px)"></div><style>#p canvas{width:85px}</style><script type="module">
+import { Stage, portrait } from '../js/stage.js'; import { Hero } from '../js/heroes.js';
+const s = new Stage(); s.mount(document.getElementById('s')); s.look([0, 1, 0], [0, .25, 1], 17, 6);
+for (let i = 0; i < 5; i++) for (const back of [0, 1]) { const h = new Hero(i, 0); h.root.position.set((i - 2) * 3 - .7 + back * 1.5, 0, back ? -1 : 0); h.root.rotation.y = back ? Math.PI + .4 : 0; for (let k = 0; k < 30; k++) h.pose(.03, back ? 'run' : 'idle'); s.set.add(h.root); }
+s.render(.01); for (let i = 0; i < 5; i++) for (let k = 0; k < 20; k++) document.getElementById('p').append(portrait(i, k)); document.title = 'ok';
 </script>

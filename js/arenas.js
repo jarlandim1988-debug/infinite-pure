@@ -1,0 +1,260 @@
+// Arenas 3D: cada uma monta a cena e devolve update(jogo, dt), que desenha o estado criado em games.js.
+import * as T from '../vendor/three.js';
+import { Hero, HEROES } from './heroes.js';
+import { prop, island, log, fence } from './props.js';
+import { actor, label, isCalm } from './stage.js';
+import { FIELD } from './games.js';
+
+export const INFO = {
+  desvia: { name: 'Desvia!', hint: 'Corra e fuja das sombras: vai cair coisa do céu', bg: '#38b6ff', sky: '#a5e3ff' },
+  batata: { name: 'Batata-bomba!', hint: 'Pegou a bomba? Aperte rápido para passar', bg: '#ff7a1a', sky: '#ffc46b' },
+  naoaperta: { name: 'Não aperta!', hint: 'Só aperte quando o botão ficar VERDE', bg: '#7a4dff', sky: '#c3a8ff' },
+  pega: { name: 'Pega tudo!', hint: 'Pegue as moedas e fuja das caveiras', bg: '#12b886', sky: '#9ff0cf' },
+  esmaga: { name: 'Esmaga!', hint: 'Aperte o mais rápido que conseguir', bg: '#ffcc12', sky: '#fff0a0' },
+  pula: { name: 'Pula!', hint: 'Aperte para pular os obstáculos', bg: '#19cfd6', sky: '#b8f7ef' },
+  equilibra: { name: 'Equilibra!', hint: 'Segure para o lado contrário da queda', bg: '#ff6b6b', sky: '#ffc9b8' },
+  conta: { name: 'Conta aí!', hint: 'Conte só os personagens pedidos', bg: '#a6dc2e', sky: '#e6f9a0' },
+  acha: { name: 'Acha o diferente!', hint: 'Toque em quem não combina com os outros', bg: '#ff93cb', sky: '#ffd6ec' },
+  mira: { name: 'Na mosca!', hint: 'Aperte quando o alvo estiver no meio', bg: '#7f9bff', sky: '#cdd9ff' },
+};
+const ALL = Object.keys(INFO);
+export const MOD_INFO = {
+  invertido: { name: 'Controles invertidos', games: ['desvia', 'pega', 'equilibra'] },
+  girando: { name: 'Câmera maluca', games: ALL },
+  gelo: { name: 'Gelo no chão', games: ['desvia', 'pega'] },
+  gigante: { name: 'Tudo gigante', games: ALL.filter(g => g !== 'conta') },
+};
+
+const X = x => (x - FIELD.w / 2) / 100, Z = y => (y - FIELD.h / 2) / 100;
+const ease = (dt, k = 12) => 1 - Math.exp(-dt * k);
+const own = m => { m.userData.own = true; return m; };
+const disc = (r, color, opacity = 1) => { const m = own(new T.Mesh(new T.CircleGeometry(r, 36), new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, toneMapped: false, depthWrite: false }))); m.rotation.x = -Math.PI / 2; return m; };
+
+function sky(st, list = []) {
+  const clouds = [[-9, 4, -9], [10, 5, -11], [-13, 1, -4], [13, 0, -2], [2, 7, -14]].map(([x, y, z], i) => { const c = prop('nuvem'); c.position.set(x, y, z); c.scale.setScalar(1 + i % 3 * .35); c.traverse(m => { m.castShadow = false; }); st.set.add(c); return [c, x, i]; });
+  for (const [kind, x, z, s = 1, y = 0] of list) { const o = prop(kind); o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = x * 3; st.set.add(o); }
+  return t => clouds.forEach(([c, x, i]) => { c.position.x = x + Math.sin(t * .25 + i) * .8; });
+}
+// Fileira com você no meio e os outros dos lados.
+function row(st, c, gap, z, scale, turn = 0) {
+  const others = c.players.filter(p => p.id !== c.me.id), list = [c.me, ...others].map((p, i) => {
+    const h = actor(p, c.me.id, scale); h.home = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * gap; h.root.position.set(h.home, 0, z); h.root.rotation.y = turn; st.set.add(h.root); return h;
+  });
+  return list;
+}
+const data = (c, h, g) => h.p.id === c.me.id ? g.snap() : c.peers[h.p.id];
+const big = c => c.round.mods.includes('gigante');
+
+// Arena de andar: usada por Desvia! e Pega tudo!.
+function field(st, c, colors) {
+  const ice = c.round.mods.includes('gelo');
+  st.set.add(island(10, 7.6, ...(ice ? ['#d9f6ff', '#b5e6fa'] : colors)));
+  const clouds = sky(st, [['arvore', -6.6, -4.6, 1.1], ['arvore', 6.7, -4.4, 1.3], ['palmeira', -6.8, 3.6], ['presente', 6.7, 3.4, 1.1]]);
+  st.look([0, .3, 0], [0, 1.2, 1], 11.2, 9.2);
+  const n = c.players.length, acts = c.players.map((p, i) => { const h = actor(p, c.me.id, big(c) ? .78 : .62); h.root.position.set(X(FIELD.w / 2 + (n > 1 ? Math.cos(i / n * 6.283) * 230 : 0)), 0, Z(FIELD.h / 2 + (n > 1 ? Math.sin(i / n * 6.283) * 170 : 0))); st.set.add(h.root); return h; });
+  return { point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + FIELD.w / 2, y: p.z * 100 + FIELD.h / 2 }; }, walk(g, dt, ko) {
+    clouds(st.t);
+    for (const h of acts) {
+      const d = data(c, h, g), o = h.root.position; let v = 0;
+      if (d) { const mine = h.p.id === c.me.id, x = X(mine ? g.p.x : d[0]), z = Z(mine ? g.p.y : d[1]), q = mine ? 1 : ease(dt, 11), dx = (x - o.x) * q, dz = (z - o.z) * q; o.x += dx; o.z += dz; v = Math.hypot(dx, dz) / Math.max(dt, .001); if (v > .6) { const a = Math.atan2(dx, dz); h.root.rotation.y += Math.atan2(Math.sin(a - h.root.rotation.y), Math.cos(a - h.root.rotation.y)) * ease(dt, 16); } }
+      const dead = ko && d && d[2]; if (dead && !h.dead) { h.dead = true; st.burst(o.x, .6, o.z, ['#ffffff', '#ffd21f', '#ff3d5a'], 16); }
+      h.pose(dt, dead ? 'ko' : v > .6 ? 'run' : 'idle', { speed: Math.min(1.2, .5 + v / 8) });
+    }
+  } };
+}
+
+const ARENAS = {
+  desvia(st, c) {
+    const f = field(st, c, ['#8be05a', '#75cf46']), live = new Map();
+    return { point: f.point, update(g, dt) {
+      f.walk(g, dt, true);
+      for (const d of g.drops) {
+        const on = g.t >= d.t && g.t < d.land + .55; let o = live.get(d);
+        if (!on) { if (o) { st.set.remove(o.m, o.s, o.e); live.delete(d); } continue; }
+        if (!o) {
+          o = { m: prop(d.kind), s: disc(d.r / 100, '#1c1230', .45), e: own(new T.Mesh(new T.RingGeometry(d.r / 100 * .93, d.r / 100 * 1.06, 36), new T.MeshBasicMaterial({ color: '#ff2440', toneMapped: false }))) };
+          o.m.scale.setScalar(d.r / 88); o.s.position.set(X(d.x), .035, Z(d.y)); o.e.position.set(X(d.x), .045, Z(d.y)); o.e.rotation.x = -Math.PI / 2; st.set.add(o.m, o.s, o.e); live.set(d, o);
+        }
+        const k = (g.t - d.t) / g.fall, h = d.kind === 'bigorna' ? .5 : .75;
+        if (k < 1) { o.m.position.set(X(d.x), h + 13 * (1 - k * k), Z(d.y)); o.m.rotation.set(Math.sin(d.turn) * (1 - k), d.turn, Math.cos(d.turn) * (1 - k)); o.s.scale.setScalar(.25 + .75 * k); }
+        else {
+          if (!o.hit) { o.hit = true; st.set.remove(o.s, o.e); st.shake = Math.max(st.shake, .25); st.burst(X(d.x), .2, Z(d.y), ['#fff3c4', '#cfe8a0', '#ffffff'], 9, 3); c.sfx.thud(); }
+          const e = (g.t - d.land) / .55; o.m.position.y = h + Math.sin(Math.min(1, e * 2) * Math.PI) * .35; o.m.rotation.x = 0; o.m.rotation.z = 0; o.m.scale.setScalar(d.r / 88 * (e > .6 ? Math.max(.01, 1 - (e - .6) / .4) : 1));
+        }
+      }
+      c.hud(g.dead ? 'ACHATADO!' : '', '', '#ff4b4b');
+    } };
+  },
+  pega(st, c) {
+    const f = field(st, c, ['#ffd98a', '#f7c766']), live = new Map();
+    return { point: f.point, update(g, dt) {
+      f.walk(g, dt, false);
+      for (const i of g.items) {
+        const on = g.t >= i.t && g.t < i.t + i.life && !i.got; let o = live.get(i);
+        if (!on) { if (o) { if (i.got) { st.burst(o.position.x, .8, o.position.z, i.fake ? ['#8b5fd6', '#1c1230'] : ['#ffd21f', '#fff6c0'], 12); const l = label(i.fake ? '-2' : '+1', i.fake ? '#ff4b4b' : '#ffd21f', .9); l.position.copy(o.position); l.position.y = 2; l.userData.until = st.t + .6; st.set.add(l); } st.set.remove(o); live.delete(i); } continue; }
+        if (!o) { o = prop(i.fake ? 'falsa' : 'moeda'); o.position.set(X(i.x), .6, Z(i.y)); st.set.add(o); live.set(i, o); }
+        const a = g.t - i.t, left = i.life - a, s = Math.min(1, a * 6) * (left < .3 ? left / .3 : 1) * i.r / 44 * 1.15;
+        o.scale.setScalar(Math.max(.01, s)); o.position.y = .62 + Math.sin(g.t * 4 + i.x) * .1; o.rotation.y = i.fake ? Math.sin(g.t * 3 + i.x) * .5 : g.t * 3 + i.x;
+      }
+      for (const l of [...st.set.children]) if (l.userData.until) { l.position.y += dt * 2; if (st.t > l.userData.until) { st.set.remove(l); l.material.map.dispose(); l.material.dispose(); } }
+      c.hud(String(g.coins), g.coins === 1 ? 'moeda' : 'moedas', g.coins > 0 ? '#ffd21f' : '#ff9b9b');
+    } };
+  },
+  pula(st, c) {
+    const s = big(c) ? .86 : .7, gap = 1.5, n = c.players.length, wide = Math.max(5, n * gap + 1.2), acts = row(st, c, gap, 0, s, Math.PI), g0 = new T.Group();
+    const mid = n % 2 ? 0 : gap / 2; // a fileira pode ter um a mais de um lado
+    for (let i = 0; i < 9; i++) { const t = island(wide, 3, i % 2 ? '#ffe29a' : '#ffd576', i % 2 ? '#ffd98a' : '#ffcb63', { tile: 1.5 }); t.position.set(mid, 0, 6 - i * 3); g0.add(t); }
+    for (let i = 0; i < 8; i++) { const p = prop(i % 3 ? 'palmeira' : 'arvore'); p.position.set(mid + (i % 2 ? 1 : -1) * (wide / 2 + 1), -.4, 6 - i * 3); g0.add(p); }
+    st.set.add(g0); const clouds = sky(st), live = new Map(); st.look([mid, 1, -1.2], [0, .6, 1], Math.max(6, wide), 6.6);
+    return { update(g, dt) {
+      clouds(st.t); g0.position.z = (g.t * 6 * c.round.speed) % 6;
+      for (const b of g.blocks) {
+        const z = -(g.bx(b) - g.x) / 100, on = g.t >= b.t && z < 5; let o = live.get(b);
+        if (!on) { if (o) { st.set.remove(o); live.delete(b); } continue; }
+        if (!o) { const h = b.h / 100; o = b.kind === 'cacto' ? fence(wide - .3, h) : log(wide - .3, h / 2); o.userData.log = b.kind !== 'cacto'; o.traverse(m => own(m)); o.traverse(m => { if (m.material) m.userData.own = false; }); o.position.set(mid, h / 2, z); st.set.add(o); live.set(b, o); }
+        o.position.z = z; o.scale.setScalar(Math.min(1, (g.t - b.t) * 5 + .05)); if (o.userData.log) o.rotation.x += dt * 9;
+      }
+      for (const h of acts) {
+        const d = data(c, h, g), dead = d?.[1]; h.root.position.y += ((d ? d[0] / 100 : 0) * .85 - h.root.position.y) * (h.p.id === c.me.id ? 1 : ease(dt, 25));
+        if (dead) { if (!h.dead) { h.dead = true; st.burst(h.root.position.x, .6, 0, ['#ffffff', '#ffd21f'], 14); } h.root.position.z = Math.min(2.4, h.root.position.z + dt * 6); h.root.position.y = 0; }
+        h.pose(dt, dead ? 'ko' : d?.[0] > 5 ? 'jump' : 'run', { speed: 1.1 });
+      }
+      c.hud(g.dead ? 'TROPEÇOU!' : '', '', '#ff4b4b');
+    } };
+  },
+  equilibra(st, c) {
+    const s = big(c) ? .85 : .72, acts = row(st, c, 2.7, 0, s); const clouds = sky(st, [['presente', -4.2, -3.5, 1.2, -1], ['presente', 4.4, -3.8, 1, -1]]);
+    for (const h of acts) {
+      const base = island(2, 2, '#ffffff', '#ff8f8f', { round: true, side: '#d94a4a' }); base.position.x = h.home; st.set.add(base); h.tag.position.y = -.5; if (h.arrow) h.arrow.visible = false;
+      h.pile = []; let at = new T.Group(); at.position.set(h.home, 2.52 * s, 0); st.set.add(at); h.stack = at;
+      for (let i = 0; i < 8; i++) { const k = new T.Group(); k.position.y = i ? .19 : 0; const o = prop(i < 7 ? 'prato' : 'vaca'); if (i < 7) o.scale.setScalar((1 - i * .06) * (big(c) ? 1.15 : 1)); else { o.position.y = .45; o.scale.setScalar(.7); } k.add(o); at.add(k); h.pile.push([k, o]); at = k; }
+    }
+    st.look([0, 1.95, 0], [0, .22, 1], 5.4, 5.6);
+    return { update(g, dt) {
+      clouds(st.t);
+      for (const h of acts) {
+        const mine = h.p.id === c.me.id, d = data(c, h, g) ?? [0, 0], dead = d[1]; h.a = (h.a ?? 0) + ((mine ? g.a : d[0] / 100) - (h.a ?? 0)) * (mine ? 1 : ease(dt));
+        if (dead && !h.dead) { h.dead = true; h.fall = h.pile.map(([, o], i) => { const w = new T.Vector3(); o.getWorldPosition(w); st.set.attach(o); return { o, v: new T.Vector3(Math.sign(h.a) * (1.5 + i * .4), 2 + i * .2, (Math.random() - .3) * 3), r: Math.random() * 9 }; }); st.burst(h.home + Math.sign(h.a), 1.5, 0, ['#ffffff', '#a9dcff'], 20); }
+        if (h.fall) for (const f of h.fall) { f.v.y -= 12 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.r * dt; f.o.rotation.z += f.r * dt; }
+        else { h.pile.forEach(([k]) => { k.rotation.z = -h.a * .2; }); h.stack.position.x = h.home + (mine ? g.push * .12 : 0); }
+        h.root.position.x = h.home + (mine ? g.push * .12 : 0); h.pose(dt, dead ? 'ko' : 'hold');
+      }
+      const need = Math.abs(g.a) > .28 && !g.dead; c.hud(g.dead ? 'CRÁS!' : need ? (g.a > 0 ? '←' : '→') : '', '', '#ffd21f');
+    } };
+  },
+  conta(st, c) {
+    st.set.add(island(11.4, 9.4, '#c4ec5c', '#b2df45')); const clouds = sky(st, [['arvore', -7.2, -5, 1.2], ['arvore', 7.3, -5, 1.3]]); st.look([0, .5, 0], [0, 1.1, 1], 11.4, 9.6);
+    let crowd = null, star = null;
+    return { update(g, dt) {
+      clouds(st.t); const name = HEROES[g.target].plural;
+      crowd ??= g.crowd.map(p => { const h = new Hero(p.kind); h.root.scale.setScalar(.66); st.set.add(h.root); return h; });
+      g.crowd.forEach((p, i) => {
+        const h = crowd[i], a = g.t * 1.5 + p.p, x = (p.x - 500) / 88 + Math.sin(a) * .55, z = (p.y - 700) / 100 + Math.cos(a * .8) * .4, out = Math.max(0, g.t - g.look);
+        h.root.rotation.y = Math.sin(a * .7) * .9; h.root.position.set(x, out ? out * 14 : Math.abs(Math.sin(g.t * 5 + p.p)) * .25, z); h.root.visible = out < 1; if (h.root.visible) h.pose(dt, p.p > 4 ? 'win' : 'run', { speed: .8 });
+      });
+      if (g.asking && !star) { star = new Hero(g.target); star.root.scale.setScalar(1.7); star.root.position.z = -2.4; st.set.add(star.root); }
+      star?.pose(dt, g.done ? (g.result().failed ? 'ko' : 'win') : 'idle');
+      if (!g.asking) c.hud(`CONTE: ${name}`, '', '#ffd21f'); else c.hud(g.late ? 'DEMOROU!' : `QUANTOS ${name}?`, g.done && !g.late ? `Eram ${g.right}` : '', '#ffffff');
+      c.choices(g.asking ? g : null);
+    } };
+  },
+  acha(st, c) {
+    st.set.add(island(8.2, 8.6, '#ffc1e0', '#ffaed5')); const clouds = sky(st, [['presente', -5.6, -4.6], ['presente', 5.7, -4.5, 1.2]]); st.look([0, .7, 0], [0, 1.35, 1], 8.6, 10);
+    const at = i => [(i % 4 - 1.5) * 1.95, (Math.floor(i / 4) - 1.5) * 2.1], pads = [], hits = [], sel = own(new T.Mesh(new T.RingGeometry(.82, .98, 36), new T.MeshBasicMaterial({ color: '#1c1230', toneMapped: false }))); sel.rotation.x = -Math.PI / 2; st.set.add(sel);
+    for (let i = 0; i < 16; i++) { const [x, z] = at(i), p = disc(.8, '#ffffff'); p.position.set(x, .03, z); const b = own(new T.Mesh(new T.BoxGeometry(1.7, 1.9, 1.2), new T.MeshBasicMaterial())); b.position.set(x, .9, z); b.visible = false; b.updateMatrixWorld(); b.userData.i = i; st.set.add(p, b); pads.push(p); hits.push(b); }
+    let board = null, list = [];
+    return { pick: (px, py) => st.hit(px, py, hits)?.userData.i ?? -1, update(g, dt) {
+      clouds(st.t);
+      if (board !== g.board) {
+        if (board) { const [x, z] = at(board.odd); st.burst(x, 1, z, ['#2fe04f', '#ffffff', '#ffd21f'], 16); }
+        board = g.board; for (const h of list) st.set.remove(h.root);
+        list = Array.from({ length: 16 }, (_, i) => { const odd = i === board.odd, h = new Hero(odd && board.type === 'boneco' ? board.other : board.base, odd && board.type === 'skin' ? board.skin : 0), [x, z] = at(i); h.root.position.set(x, 0, z); h.root.rotation.y = odd && board.type === 'costas' ? Math.PI : 0; h.size = big(c) ? .78 : .64; st.set.add(h.root); return h; });
+      }
+      list.forEach((h, i) => { h.root.scale.setScalar(h.size * (isCalm() ? 1 : Math.min(1, (g.t - g.since) * 6 + .2))); h.pose(dt, 'idle'); pads[i].material.color.set(i === g.wrong ? '#ff2440' : '#ffffff'); });
+      sel.visible = g.keys; if (g.keys) { const [x, z] = at(g.sel); sel.position.set(x, .05, z); }
+      c.hud(String(g.found), g.found < g.need ? `mínimo ${g.need}` : 'continua!', g.found >= g.need ? '#2fe04f' : '#ffffff');
+    } };
+  },
+  naoaperta(st, c) {
+    const R = big(c) ? 2.3 : 1.85; st.set.add(island(11, 11, '#a98bff', '#9674f5', { round: true, side: '#5a35c9' })); const clouds = sky(st);
+    const base = own(new T.Mesh(new T.CylinderGeometry(R * 1.12, R * 1.25, .5, 48), new T.MeshStandardMaterial({ color: '#3a2f55', roughness: .5 }))), cap = own(new T.Mesh(new T.CylinderGeometry(R * .92, R, .6, 48), new T.MeshStandardMaterial({ color: '#ff3d4d', roughness: .3 })));
+    base.position.y = .25; base.castShadow = base.receiveShadow = cap.castShadow = cap.receiveShadow = true; const top = new T.Group(); top.position.set(0, 0, .9); top.add(base, cap); st.set.add(top);
+    const order = [c.me, ...c.players.filter(p => p.id !== c.me.id)], acts = order.map((p, i) => { const h = actor(p, c.me.id, .72), a = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .42; h.root.position.set(Math.sin(a) * 3.9, 0, 1 - Math.cos(a) * 3.7); h.root.rotation.y = -a * .5; st.set.add(h.root); return h; });
+    st.look([0, 1, -.4], [0, .62, 1], 8.6, 7.4); const COL = { vermelho: '#ff2f45', amarelo: '#ffc400', azul: '#2f8cff', roxo: '#d93dff', verde: '#16e03c' }; let went = false;
+    return { update(g, dt) {
+      clouds(st.t); const down = g.done && !g.late; cap.material.color.set(COL[g.sign.color]); cap.material.emissive.set(g.go ? '#0a7a1c' : '#000000'); cap.position.y += ((down ? .55 : .8) - cap.position.y) * ease(dt, 25);
+      if (g.go && !went) { went = true; st.burst(0, 1.4, .9, ['#2fe04f', '#ffffff'], 26, 6); }
+      for (const h of acts) { const d = data(c, h, g)?.[0]; if (d && !h.did) { h.did = d; if (d === 2) st.burst(h.root.position.x, 1.5, h.root.position.z, ['#ff3d5a', '#1c1230'], 14); } h.pose(dt, d === 1 ? 'win' : d === 2 ? 'ko' : 'idle'); }
+      c.hud(g.early ? 'CEDO DEMAIS!' : g.late ? 'DORMIU!' : g.ms != null ? `${(g.ms / 1000).toFixed(2).replace('.', ',')} s` : g.sign.text, '', g.early || g.late ? '#ff4b4b' : g.go ? '#2fe04f' : '#ffffff');
+    } };
+  },
+  esmaga(st, c) {
+    const s = .8, acts = row(st, c, 2.7, -.75, s), clouds = sky(st, [['arvore', -5, -4.5, 1.2], ['arvore', 5.2, -4.5, 1.4]]); st.set.add(island(Math.max(12, c.players.length * 3 + 3), 6.4, '#ffe27a', '#ffd75c'));
+    for (const h of acts) { h.melon = prop('melancia'); h.melon.position.set(h.home, 0, .75); st.set.add(h.melon); const b = prop('presente'); b.scale.set(1.5, .75, 1.1); b.position.set(h.home, 0, -.75); st.set.add(b); h.root.position.y = .6; const m = prop('martelo'); m.rotation.x = Math.PI; m.position.set(.2, -.55, .12); h.armR.add(m); h.n = 0; h.last = -9; }
+    st.look([0, 1.5, 0], [0, .5, 1], 5.8, 5.4);
+    return { update(g, dt) {
+      clouds(st.t); const need = g.need, k0 = big(c) ? .75 : .62;
+      for (const h of acts) {
+        const mine = h.p.id === c.me.id, n = data(c, h, g)?.[0] ?? 0; if (n !== h.n) { h.last = st.t; if (mine || Math.random() < .5) st.burst(h.home, 1.4, 1.2, ['#ff4b5c', '#ff7a85', '#3fbf52'], mine ? 7 : 3, 4); if (mine) st.shake = Math.max(st.shake, .12); h.n = n; }
+        const e = st.t - h.last, sq = Math.max(0, 1 - e * 7), grow = k0 * (1 + Math.min(.35, n / 130));
+        if (g.done && n >= need) { if (!h.pop) { h.pop = true; h.melon.visible = false; st.burst(h.home, 1, 1.15, ['#ff4b5c', '#ff7a85', '#3fbf52', '#ffffff'], 40, 8); for (const q of [-1, 1]) { const f = prop('fatia'); f.scale.setScalar(.7); f.position.set(h.home + q * .7, .55, 1); f.rotation.set(-.3, q * .3, Math.PI + q * .3); st.set.add(f); } } }
+        else { h.melon.scale.set(grow * (1 + sq * .2), grow * (1 - sq * .35), grow * (1 + sq * .2)); h.melon.rotation.z = Math.sin(st.t * 30) * .03 * Math.min(1, n / 20); }
+        h.pose(dt, g.done ? (n >= need ? 'win' : 'ko') : n ? 'pound' : 'idle', { k: e });
+      }
+      c.hud(String(g.taps), g.taps >= need ? 'continua!' : `mínimo ${need}`, g.taps >= need ? '#2fe04f' : '#ffffff');
+    } };
+  },
+  mira(st, c) {
+    const n = c.players.length, s = .72, gap = 1.75, acts = row(st, c, gap, 2.6, s, Math.PI), clouds = sky(st, [['arvore', -6.8, -5.4, 1.4], ['arvore', 6.9, -5.6, 1.5]]);
+    st.set.add(island(Math.max(11.5, n * gap + 2), 10.4, '#a9c0ff', '#98b1fb')); const k0 = big(c) ? 1.25 : 1, target = prop('alvo'); target.scale.setScalar(1.06 * k0); st.set.add(target);
+    const rail = own(new T.Mesh(new T.BoxGeometry(10.5, .22, .5), new T.MeshStandardMaterial({ color: '#8a5a34' }))); rail.position.set(0, .15, -4.2); rail.castShadow = true; st.set.add(rail);
+    for (let i = 0; i < 9; i++) { const d = own(new T.Mesh(new T.PlaneGeometry(.12, .36), new T.MeshBasicMaterial({ color: '#1c1230' }))); d.rotation.x = -Math.PI / 2; d.position.set(0, .04, 1.4 - i * .6); st.set.add(d); }
+    const mark = prop('seta'); mark.scale.setScalar(1.6); st.set.add(mark); st.look([0, 1.3, -1.6], [0, .62, 1], 9.8, 7.4);
+    const fly = []; let shots = 0;
+    const toss = (h, x) => { const m = prop('tomate'); st.set.add(m); fly.push({ m, t: 0, from: new T.Vector3(h.root.position.x, 1.7, 2.2), to: new T.Vector3(x, 2.05 * k0, -4) }); h.toss = st.t; };
+    return { update(g, dt) {
+      clouds(st.t); target.position.set((g.x - 500) / 100, 2.05 * k0, -4.2); mark.position.set(0, 4.1 * k0 + Math.sin(st.t * 6) * .12, -4.1);
+      if (g.shots.length > shots) { shots = g.shots.length; toss(acts[0], 0); }
+      for (const h of acts.slice(1)) { const d = c.peers[h.p.id]; if (d && d[0] > (h.n ?? 0)) { h.n = d[0]; toss(h, h.home * .6); } }
+      for (const f of [...fly]) { f.t += dt * 3.6; const k = Math.min(1, f.t); f.m.position.lerpVectors(f.from, f.to, k); f.m.position.y += Math.sin(k * Math.PI) * 1.2; f.m.rotation.x += dt * 14; if (k === 1) { st.set.remove(f.m); fly.splice(fly.indexOf(f), 1); st.burst(f.to.x, f.to.y, -3.8, ['#ff3d34', '#ff7a6b'], 14, 3); } }
+      for (const h of acts) { const e = st.t - (h.toss ?? -9), last = h.p.id === c.me.id && g.wait > 0 && g.wait < .45; h.pose(dt, e < .4 ? 'throw' : last && g.shots.at(-1) ? 'win' : 'idle', { k: e }); }
+      const w = g.wait > 0 && g.wait < .5, v = g.shots.at(-1); c.hud(w ? (v ? `+${v}` : 'ERROU!') : String(g.total), w ? '' : `${3 - g.shots.length} ${3 - g.shots.length === 1 ? 'tomate' : 'tomates'}, mínimo ${g.need}`, w ? '#ffd21f' : g.total >= g.need ? '#2fe04f' : '#ffffff');
+    } };
+  },
+  batata(st, c) {
+    const list = [...c.players]; if (list.length < 2) list.push({ id: 'robo-bomba', name: 'Robô', avatar: 2, color: 7 });
+    const n = list.length, R = Math.max(2.3, n * .52), k0 = big(c) ? 1.3 : 1; st.set.add(island(R * 2 + 2.6, 0, '#ffb35c', '#ffa244', { round: true, side: '#a8501a' })); const clouds = sky(st);
+    const mine = list.findIndex(p => p.id === c.me.id), acts = list.map((p, i) => { const h = actor(p, c.me.id, .74 * (k0 > 1 ? 1.1 : 1)), a = (i - mine) / n * Math.PI * 2; h.root.position.set(Math.sin(a) * R, 0, Math.cos(a) * R); h.root.rotation.y = n > 2 || a ? Math.atan2(-Math.sin(a) * .7, 1 - Math.cos(a) * .55) : 0; st.set.add(h.root); return h; });
+    const bomb = prop('bomba'), spark = prop('faisca'); spark.position.set(.17, .9, 0); bomb.add(spark); bomb.visible = false; st.set.add(bomb); st.look([0, 1.1, 0], [0, .72, 1], R * 2 + 2.4, R * 2 + 3); let from = null, holder = null, k = 1;
+    return { update(g, dt) {
+      clouds(st.t); const h = acts.find(a => a.p.id === g.holder), left = id => c.players.find(p => p.id === id)?.gone;
+      if (h && holder !== h) { from = holder ? bomb.position.clone() : null; holder = h; k = from ? 0 : 1; }
+      if (h && g.boom == null) { bomb.visible = true; k = Math.min(1, k + dt * 5); const to = h.root.position.clone(); to.y = 2.95; if (from && k < 1) { bomb.position.lerpVectors(from, to, k); bomb.position.y += Math.sin(k * Math.PI) * 1.4; } else bomb.position.copy(to); const p = 1 + Math.sin(g.t * (5 + g.t)) * .1; bomb.scale.setScalar(p * k0); bomb.rotation.y += dt * 2; spark.scale.setScalar(.8 + Math.random() * .6); spark.rotation.x += dt * 20; }
+      if (g.boom != null && bomb.visible) { bomb.visible = false; const b = acts.find(a => a.p.id === g.boom); if (b) { const o = b.root.position; st.burst(o.x, 1.8, o.z, ['#ff3d1f', '#ffd21f', '#3a2f3a', '#ffffff'], 90, 9); b.burn(); } st.shake = 1.3; }
+      for (const a of acts) { const has = a.p.id === g.holder; a.root.visible = !left(a.p.id); a.tag.visible = g.boom != null || !has; if (a.arrow) a.arrow.visible = !has; a.pose(dt, g.boom != null ? (a.p.id === g.boom ? 'ko' : 'win') : has && k === 1 ? 'hold' : 'idle'); }
+      const me = g.holder === c.me.id; c.hud(g.boom != null ? 'BUUUM!' : me ? (g.taps >= g.need ? 'PASSOU!' : `APERTA ${g.need - g.taps}x`) : '', '', me && g.boom == null ? '#ffd21f' : '#ffffff', me && g.boom == null);
+    } };
+  },
+};
+export function openArena(st, ctx) { st.clear(); st.sway = ctx.round.mods.includes('girando'); return ARENAS[ctx.round.game](st, ctx); }
+
+// ---------- vitrines ----------
+export function homeScene(st, avatar, skin) {
+  st.clear(); st.set.add(island(11, 5.6, '#ff9ecb', '#ff86bb', { side: '#c92a72' })); const clouds = sky(st, [['palmeira', -5, -1.9, 1.3], ['presente', 4.9, -1.8, 1.2]]);
+  const rest = [0, 1, 2, 3, 4].filter(i => i !== avatar), list = [avatar, ...rest].map((k, i) => { const h = new Hero(k, i ? 0 : skin), x = i ? [-3.6, 3.6, -1.9, 1.9][i - 1] : 0; h.root.position.set(x, 0, i ? (i > 2 ? -1.4 : -.7) : 1); h.root.rotation.y = -x * .07; h.root.scale.setScalar(i ? 1 : 1.3); st.set.add(h.root); return h; });
+  const rain = ['moeda', 'bomba', 'moeda', 'tomate', 'moeda'].map((k, i) => { const o = prop(k); st.set.add(o); return [o, (i - 2) * 2.3, i * 1.7]; });
+  st.look([0, 1.75, 0], [0, .2, 1], 9.4, 5.4);
+  return dt => { clouds(st.t); list.forEach((h, i) => h.pose(dt, (i === 0 && st.t % 6 < 3) || (i && (st.t + i * 2) % 9 < 1.6) ? 'win' : 'idle')); for (const [o, x, p] of rain) { const k = ((st.t * .3 + p) % 2) / 2; o.position.set(x, 6.2 - k * 9, -2.9); o.rotation.set(st.t * 2 + p, st.t * 1.5, 0); } };
+}
+export function skinScene(st, avatar, skin) {
+  st.clear(); st.set.add(island(4.4, 0, '#ffe880', '#ffd84a', { round: true, side: '#d99a1f' })); const h = new Hero(avatar, skin); st.set.add(h.root); st.look([0, 1.35, 0], [0, .22, 1], 4, 3.9);
+  return dt => { h.root.rotation.y = isCalm() ? .3 : st.t * .9; h.pose(dt, 'idle'); };
+}
+export function podiumScene(st, rows, me) {
+  st.clear(); const clouds = sky(st), list = rows.slice(0, 3).map((r, i) => {
+    const y = [1.9, 1.25, .8][i], x = [0, -2.3, 2.3][i], b = own(new T.Mesh(new T.RoundedBoxGeometry(2.1, y, 1.9, 3, .12), new T.MeshStandardMaterial({ color: ['#ffd21f', '#d5dbea', '#ff9b4a'][r.place - 1] ?? '#d5dbea', roughness: .35 }))); b.position.set(x, y / 2, 0); b.castShadow = b.receiveShadow = true;
+    const h = actor({ ...r, gone: false }, me, .86); h.root.position.set(x, y, 0); h.ring.visible = false; if (h.arrow) h.arrow.visible = false; const l = label(r.place + 'º', '#ffffff', .8); l.position.set(x, y * .5, 1.1); st.set.add(b, h.root, l); return [h, r.place];
+  });
+  st.look([0, 2.4, 0], [0, .16, 1], 7.4, 5.4); let next = 0;
+  return dt => { clouds(st.t); if (st.t > next && st.t < 9) { next = st.t + .35; st.burst((Math.random() - .5) * 6, 4.6, -.5, ['#ffd21f', '#ff3d8b', '#38b6ff', '#2fe04f', '#ffffff'], 14, 3); } for (const [h, p] of list) h.pose(dt, p === 1 ? 'win' : 'idle'); };
+}

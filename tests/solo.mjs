@@ -1,13 +1,14 @@
+// (O desenho 3D fica desligado aqui, só para o relógio poder correr; a cena continua sendo montada.)
 // Treino de 10 minigames com relógio acelerado, mais missões e skins. Uso: node tests/solo.mjs <pasta das capturas>
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module'; import assert from 'node:assert/strict';
 const out = process.argv[2], { chromium } = createRequire('/usr/lib/node_modules/')('playwright');
 const root = new URL('..', import.meta.url).pathname, mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
-const web = http.createServer(async (q, r) => { const p = q.url.split('?')[0]; try { const b = await readFile(root + (p === '/' ? 'index.html' : p)); r.setHeader('content-type', mime[p === '/' ? 'html' : p.split('.').pop()] ?? 'text/plain'); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(8300);
+const web = http.createServer(async (q, r) => { const p = q.url.split('?')[0]; try { const b = await readFile(root + (p === '/' ? 'index.html' : p)); r.setHeader('content-type', mime[p === '/' ? 'html' : p.split('.').pop()] ?? 'text/plain'); r.end(p.endsWith('stage.js') ? String(b).replace('this.r.render(this.scene, this.cam)', '0') : b); } catch { r.statusCode = 404; r.end(); } }).listen(8300);
 const b = await chromium.launch(), errors = [];
 try {
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage(); p.on('pageerror', e => errors.push(e.stack));
   await p.clock.install(); await p.goto('http://localhost:8300/'); await p.fill('#name', 'Ana'); await p.clock.runFor(500); await p.screenshot({ path: out + '/s1-inicio.png' });
-  await p.click('#openMissions'); assert.equal(await p.locator('#missionList li').count(), 13); assert.equal(await p.locator('#missionList button:enabled').count(), 1); await p.click('#missions .leave');
+  await p.click('#openMissions'); assert.equal(await p.locator('#missionList li').count(), 20); assert.equal(await p.locator('#missionList button:enabled').count(), 1); await p.click('#missions .leave');
   await p.click('#practice'); await p.click('#rounds button:nth-child(10)'); await p.click('#start');
   const seen = new Set(), toasts = new Set(); let k = 0;
   while (k++ < 700 && !(await p.locator('#podium canvas').count())) {

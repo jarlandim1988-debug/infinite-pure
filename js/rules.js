@@ -5,7 +5,8 @@ export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmag
 export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5 };
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;
-export const SKINS = 12;
+export const SKINS = 19;
+export const BUDDIES = 5;
 
 export function rng(seed) {
   let a = seed >>> 0;

@@ -1,5 +1,6 @@
 // O anfitrião: sorteia, marca o tempo, soma pontos e avisa todo mundo.
-import { buildMatch, scoreRound, finalRank, cleanName, rng, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS } from './rules.js';
+import { buildMatch, scoreRound, finalRank, cleanName, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS, BUDDIES } from './rules.js';
+import { simulate } from './bots.js';
 
 const GHOST = 'robo-bomba';
 
@@ -14,16 +15,16 @@ export class Host {
   }
   clear() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   get active() { return [...this.players.values()].filter(p => !p.gone); }
-  rows() { return [...this.players.values()].map(({ id, name, avatar, skin, bot, total, wins, gone }) => ({ id, name, avatar, skin, bot, total, wins, gone })); }
+  rows() { return [...this.players.values()].map(({ id, name, avatar, color, skin, bot, total, wins, gone }) => ({ id, name, avatar, color, skin, bot, total, wins, gone })); }
 
   // Devolve o motivo da recusa, ou null se entrou.
   add({ id, name, avatar, skin, bot = false }) {
     if (this.phase !== 'lobby') return 'busy';
     if (this.players.size >= MAX_PLAYERS) return 'full';
-    const used = new Set([...this.players.values()].map(p => p.avatar));
-    let a = Number.isInteger(avatar) && avatar >= 0 && avatar < 8 ? avatar : 0;
-    while (used.has(a)) a = (a + 1) % 8;
-    this.players.set(id, { id, name: cleanName(name), avatar: a, skin: Number.isInteger(skin) && skin > 0 && skin <= SKINS ? skin : 0, bot, total: 0, wins: 0, gone: false });
+    const used = new Set([...this.players.values()].map(p => p.color)), a = Number.isInteger(avatar) && avatar >= 0 && avatar < BUDDIES ? avatar : 0;
+    let color = 0; // cada um tem uma cor só sua, já que o personagem pode repetir
+    while (used.has(color)) color++;
+    this.players.set(id, { id, name: cleanName(name), avatar: a, color, skin: Number.isInteger(skin) && skin > 0 && skin <= SKINS ? skin : 0, bot, total: 0, wins: 0, gone: false });
     this.lobby();
     return null;
   }
@@ -68,23 +69,20 @@ export class Host {
     this.after(intro + DURATION[round.game] + TIMES.grace, () => this.close());
     for (const p of this.active) if (p.bot) this.playBot(p, intro);
   }
+  // O robô joga de verdade, em segredo, e depois a gente mostra a gravação no tempo certo.
   playBot(p, intro) {
-    const { game, n, speed } = this.round, r = this.rand, dur = DURATION[game];
-    let failed = r() < 0.15 + n * 0.03, score, at = dur;
-    if (game === 'desvia') { at = failed ? 2 + r() * (dur - 3) : dur; score = at; }
-    if (game === 'naoaperta') { score = -Math.round(280 + r() * 400); at = failed ? 1 + r() * 3 : 7.5; }
-    if (game === 'pega') score = Math.round(5 + r() * 12);
-    if (game === 'esmaga') score = Math.round(12 * speed + 4 + r() * 22);
-    if (game === 'pula' || game === 'equilibra') { at = failed ? 2 + r() * (dur - 3) : dur; score = at; }
-    if (game === 'conta') { at = 6 + r() * 3; score = -Math.round((at - 4.6) * 1000); }
-    if (game === 'acha') score = Math.round(3 * speed + r() * 5);
-    if (game === 'mira') { at = 6 + r() * 4; score = Math.round(110 + r() * 150); }
-    this.after(intro + at + 0.05, () => this.receive(p.id, { type: 'result', n, score, failed }));
+    const { frames, result, at } = simulate(this.round, this.rand), n = this.round.n;
+    for (const f of frames) this.after(intro + f.t, () => this.emit({ type: 'pos', id: p.id, n, d: f.d }));
+    this.after(intro + at + 0.05, () => this.receive(p.id, { type: 'result', n, ...result }));
   }
   receive(id, m) {
     const p = this.players.get(id);
     if (!p || p.gone || this.phase !== 'round' || !m) return;
     if (m.type === 'pass' && this.bomb && this.bomb.holder === id && this.bomb.seq === m.seq) return this.passBomb();
+    if (m.type === 'pos') {
+      if (m.n === this.round.n && Array.isArray(m.d) && m.d.length <= 4 && m.d.every(Number.isFinite)) this.emit({ type: 'pos', id, n: m.n, d: m.d });
+      return;
+    }
     if (m.type !== 'result' || this.round.game === 'batata' || m.n !== this.round.n) return;
     if (this.results.has(id) || typeof m.failed !== 'boolean' || !Number.isFinite(m.score)) return;
     this.results.set(id, { score: m.score, failed: m.failed });
@@ -104,7 +102,7 @@ export class Host {
       const p = this.players.get(row.id), g = got.get(row.id);
       if (g) { p.total += g.gained; if (g.place === 1) p.wins++; }
       const res = this.results.get(row.id);
-      return { ...row, total: p.total, wins: p.wins, gained: g?.gained ?? 0, failed: !g || g.place == null, score: res?.score ?? null };
+      return { ...row, total: p.total, wins: p.wins, gained: g?.gained ?? 0, spot: g?.place ?? null, failed: !g || g.place == null, score: res?.score ?? null };
     });
     this.emit({ type: 'scores', n: this.round.n, total: this.round.total, game: this.round.game, rows: finalRank(rows) });
     this.after(TIMES.scores, () => this.next());

@@ -79,3 +79,12 @@ Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de v
 - 12 missões (`js/missions.js`), cada uma libera uma skin visível para todos na sala. O treino também conta, menos em "Turma reunida".
 - O progresso fica no navegador, sem conta: não passa para outro aparelho.
 - Salas da versão 1 e 2 não se misturam. Ao publicar mudanças em `js/` ou `css/`, aumente o `?v=` no `index.html`.
+
+## Versão 3: tudo em 3D
+- Pedido: minigames em 3D no estilo Mario Party com os cinco personagens da imagem enviada, e skins extras.
+- Personagens: Banana Ninja, Cacto Furioso, Inventô, Gato do Caos e Pinguim Chefe. A personalidade muda a animação, não a força: todos têm as mesmas chances.
+- Modelos feitos por código (`js/heroes.js`, `js/props.js`), arenas em `js/arenas.js`, palco e câmera em `js/stage.js`. three.js 0.187 empacotado em `vendor/three.js` a partir de `vendor/three-entry.js`.
+- Todos aparecem na mesma arena. Cada aparelho envia a posição cerca de 10 vezes por segundo; o resultado continua sendo medido no aparelho de cada um, e ninguém empurra ninguém.
+- O personagem pode repetir na sala; cada jogador tem uma cor só sua.
+- Os robôs jogam de verdade (`js/bots.js`).
+- 19 missões e 19 skins. Aparelho lento baixa a nitidez e as sombras sozinho.

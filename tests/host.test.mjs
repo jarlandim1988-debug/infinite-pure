@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Host } from '../js/host.js';
-const make = (t, n = 3, rounds = 5) => {
+const make = (t, n = 3, rounds = 10) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const log = [], h = new Host(m => log.push(m));
   for (let i = 0; i < n; i++) h.add({ id: 'p' + i, name: 'P' + i, avatar: 0 });
@@ -9,7 +9,7 @@ const make = (t, n = 3, rounds = 5) => {
 };
 test('sala: limites, bonecos únicos e nomes limpos', t => {
   const { h } = make(t, 8);
-  assert.equal(new Set(h.rows().map(p => p.avatar)).size, 8);
+  assert.equal(new Set(h.rows().map(p => p.color)).size, 8);
   assert.equal(h.add({ id: 'x', name: 'x', avatar: 1 }), 'full');
   h.setRounds(99); assert.equal(h.rounds, 10); h.setRounds(0); assert.equal(h.rounds, 1);
   h.start(); h.remove('p1'); assert.equal(h.add({ id: 'y' }), 'busy');
@@ -53,4 +53,13 @@ test('jogar de novo tira quem saiu e zera pontos', t => {
 test('skin inválida vira nenhuma', t => {
   const { h } = make(t, 0); [3, 99, -1, 'x', undefined].forEach((skin, i) => h.add({ id: 's' + i, name: 'a', avatar: 0, skin }));
   assert.deepEqual(h.rows().map(p => p.skin), [3, 0, 0, 0, 0]);
+});
+test('posição: repassa a certa e ignora lixo', t => {
+  const { h, log, tick } = make(t, 2); h.start(); tick(1); const n = h.round.n, pos = () => log.filter(m => m.type === 'pos').length;
+  for (const m of [{ n, d: [1, 'x'] }, { n, d: [1, 2, 3, 4, 5] }, { n: n + 1, d: [1] }, { n }]) h.receive('p0', { type: 'pos', ...m });
+  assert.equal(pos(), 0); h.receive('p0', { type: 'pos', n, d: [1, 2] }); assert.equal(pos(), 1);
+});
+test('robôs do treino mostram movimento e terminam', t => {
+  const { h, log, tick } = make(t, 1, 10); h.add({ id: 'b', name: 'b', avatar: 9, bot: true }); assert.equal(h.rows()[1].avatar, 0);
+  h.start(); tick(300); assert.equal(h.phase, 'end'); assert.ok(log.filter(m => m.type === 'pos' && m.id === 'b').length > 200);
 });
