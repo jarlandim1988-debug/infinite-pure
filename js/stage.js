@@ -57,14 +57,14 @@ export class Stage {
     for (let i = 0; i < n; i++) { const k = this.next = (this.next + 1) % this.bits.length, b = this.bits[k], a = Math.random() * 6.28; b.p.set(x, y, z); b.v.set(Math.cos(a) * power * Math.random(), power * (0.5 + Math.random() * 0.8), Math.sin(a) * power * Math.random()); b.life = b.max = 0.5 + Math.random() * 0.4; b.s = 0.6 + Math.random() * 1.1; this.dust.setColorAt(k, new T.Color(colors[i % colors.length])); }
     this.dust.instanceColor.needsUpdate = true;
   }
-  render(dt) {
+  render(dt, tune = true) {
     this.t += dt; this.shake = Math.max(0, this.shake - dt * 1.8);
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), ax = new T.Vector3(0.6, 0.8, 0);
     this.bits.forEach((b, i) => { if (b.life <= 0 && !b.on) return; b.life -= dt; b.on = b.life > 0; b.v.y -= 11 * dt; b.p.addScaledVector(b.v, dt); s.setScalar(b.on ? b.s * b.life / b.max : 0); this.dust.setMatrixAt(i, m.compose(b.p, q.setFromAxisAngle(ax, b.life * 9), s)); });
     this.dust.instanceMatrix.needsUpdate = true;
     if (this.place()) this.r.render(this.scene, this.cam);
     // Aparelho lento: baixa a nitidez e, por fim, tira as sombras.
-    if (this.mode !== 'auto') return;
+    if (this.mode !== 'auto' || (!tune && dt < 0.06)) return;
     this.slow = dt > 0.03 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
     if (this.slow > 1.5 && this.level < 3) { this.slow = 0; this.level++; this.dpr = Math.min(this.dpr, [1.75, 1.2, 1, 0.75][this.level]); if (this.level === 2) this.sun.shadow.mapSize.set(512, 512), this.sun.shadow.map?.dispose(), this.sun.shadow.map = null; if (this.level === 3) this.sun.castShadow = false; }
   }

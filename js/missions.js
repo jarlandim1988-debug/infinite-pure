@@ -17,7 +17,7 @@ export const MISSIONS = [
   { id: 15, skin: 'Super-herói', title: 'Sempre na frente', desc: 'Fique em 1º em 10 rodadas', key: 'primeiros', goal: 10 },
   { id: 16, skin: 'Astronauta', title: 'Longe demais', desc: 'Termine 10 partidas', key: 'partidas', goal: 10 },
   { id: 17, skin: 'Zumbi', title: 'Morto-vivo', desc: 'Falhe em 15 rodadas', key: 'falhas', goal: 15 },
-  { id: 18, skin: 'Congelado', title: 'Sangue frio', desc: 'Passe por 3 rodadas com gelo no chão', key: 'gelo', goal: 3 },
+  { id: 18, skin: 'Congelado', title: 'Sangue frio', desc: 'Termine 3 corridas na pista Pico Gelado', key: 'gelo', goal: 3 },
   { id: 19, skin: 'Neon', title: 'Calculadora humana', desc: 'Acerte o Conta aí! 5 vezes', key: 'contas', goal: 5 },
   { id: 20, skin: 'Pirata', title: 'Lobo do mar', desc: 'Pesque 15 peixes na Pescaria!', key: 'peixes', goal: 15 },
   { id: 21, skin: 'Mago', title: 'Nada na manga', desc: 'Passe pelo jogo dos Copos! 3 vezes', key: 'copos', goal: 3 },
@@ -58,10 +58,10 @@ function track(stats, change) {
   if (progress(stats, MISSIONS.find(m => m.id === 12)) >= 30) stats.lenda = 1;
   return MISSIONS.filter(m => isDone(stats, m) && !before.includes(m));
 }
-export const afterRound = (stats, game, { score, failed, spot }, mods = []) => track(stats, s => {
+export const afterRound = (stats, game, { score, failed, spot }, iceTrack = false) => track(stats, s => {
   if (failed) { s.falhas++; return; }
   if (spot === 1) s.primeiros++;
-  if (mods.includes('gelo')) s.gelo++;
+  if (iceTrack && score > 500) s.gelo++;
   if (game === 'pula') s.pulos++;
   if (game === 'equilibra') s.pratos++;
   if (game === 'conta') s.contas++;

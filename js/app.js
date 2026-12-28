@@ -22,18 +22,18 @@ let skin = +(store.get('ip-skin') ?? 0) || 0;
 if (!hasSkin(stats, skin)) skin = 0;
 let s = null;      // sessão: {me, host?, room?, link?, code?, practice, players, rows}
 let play = null;   // rodada em andamento
-let lastMods = []; // caos da última rodada, para as missões
+let iceTrack = false; // a última corrida foi no Pico Gelado?
 let opening = 0;   // cancela conexões antigas
 
 // ---------- palco 3D ----------
 let stage = null, idle = null; // idle: vitrine animada da tela atual
 try { stage = new Stage(); } catch { /* aparelho sem WebGL: avisa na tela inicial */ }
 function scene(el, build) { idle = null; if (!stage) return; stage.mount(el); idle = build(stage); }
-let before = performance.now();
+let before = performance.now(), rest = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, Math.max(0, now - before) / 1000); before = now;
-  if (play) { if (stage) frame(now, dt); } else if (idle) { idle(dt); stage.render(dt); }
+  if (play) { if (stage) frame(now, dt); } else if (idle && (rest += dt) > 0.03) { const d = Math.min(0.1, rest); rest = 0; idle(d); stage.render(d, false); } // vitrines a 30 quadros, para poupar bateria
 }
 requestAnimationFrame(loop);
 
@@ -137,7 +137,7 @@ function handle(m) {
   switch (m.type) {
     case 'welcome': s.me = m.id; return;
     case 'lobby': s.players = m.players; s.rounds = m.rounds; s.mode = m.mode; s.rows = null; stopPlay(); return drawLobby();
-    case 'round': lastMods = m.mods.filter(k => MOD_INFO[k].games.includes(m.game)); return startRound(m);
+    case 'round': iceTrack = m.game === 'corrida' && TRACKS[m.track].theme === 'gelo'; return startRound(m);
     case 'bomb': if (play?.round.n === m.n && play.game.bomb) { play.game.bomb(m); if (m.holder === s.me) sfx.order(); else sfx.tick(); } return;
     case 'boom': if (play?.round.n === m.n && play.game.explode) { play.game.explode(m.holder); sfx.boom(); buzz(200); } return;
     case 'ready': if (play?.round.n === m.n) { play.ready = m.ids; drawReady(); } return;
@@ -147,7 +147,7 @@ function handle(m) {
     case 'pos': if (play?.round.n === m.n && m.id !== s.me) { play.peers[m.id] = m.d; tally(m.id, m.d); } return;
     case 'status': if (play) { play.status[m.id] = m.failed ? 'Fora' : 'Pronto'; drawStrip(); } return;
     case 'left': s.players = s.players.map(p => p.id === m.id ? { ...p, gone: true } : p); if (play) { play.ctx.players = play.ctx.players.map(p => p.id === m.id ? { ...p, gone: true } : p); drawStrip(); } return;
-    case 'scores': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterRound(stats, m.game, me, lastMods)); return drawBoard(m.rows, m.game === 'corrida' ? 'Resultado da corrida' : INFO[m.game].name, `${m.game === 'corrida' ? 'Corrida' : 'Rodada'} ${m.n} de ${m.total}`, false, m.game);
+    case 'scores': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterRound(stats, m.game, me, iceTrack)); return drawBoard(m.rows, m.game === 'corrida' ? 'Resultado da corrida' : INFO[m.game].name, `${m.game === 'corrida' ? 'Corrida' : 'Rodada'} ${m.n} de ${m.total}`, false, m.game);
     case 'end': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterMatch(stats, { rounds: s.mode === 'corrida' ? 0 : s.rounds, won: me.place === 1, humans: m.rows.filter(r => !r.bot && !r.gone).length })); return drawEnd(m.rows);
     case 'bye': return hostGone();
   }

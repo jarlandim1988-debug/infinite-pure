@@ -9,11 +9,10 @@ test('partidas: sem repetição seguida, mesma semente dá o mesmo jogo', () => 
     assert.equal(new Set(m.map(r => r.game)).size, 10);
   }
 });
-test('dificuldade: +6% por rodada e um caos novo a cada 2', () => {
+test('dificuldade: +6% por rodada, sem eventos aleatórios', () => {
   const m = buildMatch(1, 10);
   assert.equal(m[0].speed, 1); assert.ok(Math.abs(m[1].speed - 1.06) < 1e-9);
-  assert.deepEqual(m.map(r => r.mods.length), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
-  assert.deepEqual(m[5].mods, m[9].mods.slice(0, 2));
+  for (let s = 0; s < 200; s++) assert.ok(buildMatch(s, 10).every(r => r.mods.length === 0));
 });
 test('pontos: 100/70/50/30, falha 0, empates iguais', () => {
   const r = scoreRound([['a', 9], ['b', 9], ['c', 5], ['d', 4], ['e', 99, true]].map(([id, score, failed = false]) => ({ id, score, failed })));

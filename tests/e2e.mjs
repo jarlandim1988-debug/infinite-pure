@@ -7,7 +7,7 @@ const web = http.createServer(async (q, r) => { const p = q.url.split('?')[0]; t
 const broker = PeerServer({ host: '127.0.0.1', port: +port + 1000, path: '/' });
 const b = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-features=WebRtcHideLocalIpsWithMdns'] }), errors = [];
 const url = 'http://localhost:' + port + '/?broker=' + (+port + 1000);
-async function open(name, vp, hash = '') { const x = await b.newContext({ viewport: vp, hasTouch: vp.width < 500 }); const p = await x.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e.stack)); if (name === 'Ana') await p.addInitScript(() => { localStorage.setItem('ip-missoes', '{"vitorias":3}'); localStorage.setItem('ip-skin', '11'); }); await p.goto(url + hash); await p.fill('#name', name); return p; }
+async function open(name, vp, hash = '') { const x = await b.newContext({ viewport: vp, hasTouch: vp.width < 500 }); const p = await x.newPage(); await p.addInitScript(() => localStorage.setItem('ip-config', JSON.stringify({ quality: 'leve' }))); p.on('pageerror', e => errors.push(name + ': ' + e.stack)); if (name === 'Ana') await p.addInitScript(() => { localStorage.setItem('ip-missoes', '{"vitorias":3}'); localStorage.setItem('ip-skin', '11'); }); await p.goto(url + hash); await p.fill('#name', name); return p; }
 const shot = (p, n) => p.screenshot({ path: `${out}/${n}.png` });
 try {
   const ana = await open('Ana', { width: 900, height: 620 }), bia = await open('<b>Bia</b>', { width: 390, height: 844 });
@@ -23,7 +23,7 @@ try {
   await ana.click('#rounds button:nth-child(' + ROUNDS + ')'); await bia.waitForFunction(n => document.querySelector('#rounds [aria-pressed=true]').textContent === String(n), ROUNDS);
   await shot(ana, '2-sala-pc'); await shot(bia, '2-sala-cel');
   await ana.click('#start');
-  const tarde = await open('Tarde', { width: 390, height: 844 }, '#' + code); await tarde.click('#joinForm button'); await tarde.waitForFunction(() => /já começou/.test(document.querySelector('#error').textContent)); console.log('ok recusa com partida em andamento');
+  const tarde = await open('Tarde', { width: 390, height: 844 }, '#' + code); await tarde.click('#joinForm button'); await tarde.waitForFunction(() => /já começou/.test(document.querySelector('#error').textContent)); console.log('ok recusa com partida em andamento'); await tarde.context().close();
   for (let n = 1; n <= ROUNDS; n++) {
     for (const p of n === 1 ? [ana, bia, caio] : [ana, bia]) await p.waitForSelector('#tutorial:not([hidden])', { timeout: 30000 });
     if (n === 1) { await ana.waitForTimeout(1500); await shot(ana, '7-tutorial-pc'); await shot(bia, '7-tutorial-cel'); }
