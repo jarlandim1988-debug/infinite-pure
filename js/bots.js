@@ -34,6 +34,14 @@ const PILOTS = {
 };
 Object.assign(PILOTS, {
   bandeiras(g, r, m) { if (g.stun > 0 || g.t < (m.next ??= 1.4 + r())) return {}; m.next = g.t + 1.7 + r() * 1.5; return { choice: r() < 0.82 ? g.options.indexOf(g.right) : Math.floor(r() * 4) }; },
+  contas(g, r, m) { return PILOTS.bandeiras(g, r, m); },
+  corcerta(g, r, m) {
+    const w = g.wave;
+    if (w !== m.w) { m.w = w; m.go = w.t + 0.25 + r() * 0.5; const own = w.tiles.map((c, i) => [c, i]).filter(q => q[0] === w.target).map(([, i]) => ({ x: (i % 5 + 0.3 + r() * 0.4) * 200, y: (Math.floor(i / 5) + 0.3 + r() * 0.4) * 190 })), d = q => Math.hypot(q.x - g.p.x, q.y - g.p.y); m.next = own.sort((a, b) => d(a) - d(b))[r() < 0.93 ? 0 : own.length - 1]; if (r() < 0.05) m.next = { x: r() * 1000, y: r() * 760 }; }
+    if (g.t > m.go) m.to = m.next; return m.to ?? {};
+  },
+  batatinha(g, r, m) { const near = g.turns.find(w => g.t < w.end); if (near !== m.w) { m.w = near; m.stop = near && near.t + (r() < 0.12 ? 0.6 : r() * 0.22 - 0.25); m.wake = 0.1 + r() * 0.35; m.from = g.t; } return { hold: g.t > m.from + m.wake && (!near || g.t < m.stop) }; },
+  memoria(g, r, m) { if (g.showing) { m.next = null; return {}; } m.next ??= g.t + 0.35 + r() * 0.3; if (g.t < m.next) return {}; m.next = g.t + 0.32 + r() * 0.3; return { choice: r() < 0.94 ? g.seq[g.at] : Math.floor(r() * 4) }; },
   corrida(g, r, m) {
     if (!m.max) { m.max = g.max *= 0.86 + r() * 0.12; m.lane = (r() - 0.5) * 3.4; }
     const look = 7 + g.p.v * 0.28, q = g.T.spot(g.i + look, m.lane + Math.sin(g.t * 0.5 + m.lane) * 0.8), a = Math.atan2(q.x - g.p.x, q.z - g.p.z) - g.p.h, e = Math.atan2(Math.sin(a), Math.cos(a));

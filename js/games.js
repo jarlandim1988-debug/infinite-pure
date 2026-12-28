@@ -271,25 +271,109 @@ function mira({ seed, speed, mods }) {
   return g;
 }
 
-// Que país é esse? O máximo de bandeiras no tempo.
-function bandeiras({ seed, speed }) {
-  const rand = rng(seed), pool = COUNTRIES.slice(0, Math.min(COUNTRIES.length, Math.round(22 + (speed - 1) * 90))), deck = mix(pool, rand);
-  let n = 0;
-  const ask = () => { const [code, name] = deck[n++ % deck.length]; return { code, name, options: mix([name, ...mix(pool.filter(c => c[1] !== name), rand).slice(0, 3).map(c => c[1])], rand) }; };
+// Perguntas em sequência com 4 respostas: Bandeiras! e Faz a conta!.
+function quiz(time, need, ask, extra = {}) {
   const g = {
-    t: 0, done: false, found: 0, need: 3, sel: 0, keys: false, stun: 0, pick: null, since: 0, event: null, codes: deck.map(c => c[0]), q: ask(),
-    get options() { return g.q.options; }, get right() { return g.q.name; },
+    t: 0, done: false, found: 0, need, sel: 0, keys: false, stun: 0, pick: null, since: 0, event: null, ...extra, q: ask(0),
+    get options() { return g.q.options; }, get right() { return g.q.right; },
     update(dt, input) {
       if (g.done) return;
       g.t += dt; g.event = null;
-      if (g.stun > 0) { g.stun -= dt; if (g.stun <= 0) { g.pick = null; g.q = ask(); g.since = g.t; } }
+      if (g.stun > 0) { g.stun -= dt; if (g.stun <= 0) { g.pick = null; g.q = ask(g.found); g.since = g.t; } }
       else { const i = choose(g, input, 2, 4); if (i != null) { g.pick = i; const ok = g.options[i] === g.right; g.found += ok; g.event = ok ? 'moeda' : 'falsa'; g.stun = ok ? 0.35 : 1.3; } }
-      if (g.t >= DURATION.bandeiras) g.done = true;
+      if (g.t >= time) g.done = true;
     },
     snap: () => [g.found],
     result: () => ({ score: g.found, failed: g.found < g.need }),
   };
   return g;
+}
+function bandeiras({ seed, speed }) {
+  const rand = rng(seed), pool = COUNTRIES.slice(0, Math.min(COUNTRIES.length, Math.round(22 + (speed - 1) * 90))), deck = mix(pool, rand);
+  let n = 0;
+  return quiz(DURATION.bandeiras, 3, () => { const [code, right] = deck[n++ % deck.length]; return { code, right, options: mix([right, ...mix(pool.filter(c => c[1] !== right), rand).slice(0, 3).map(c => c[1])], rand) }; }, { codes: deck.map(c => c[0]) });
+}
+function contas({ seed, speed }) {
+  const rand = rng(seed), int = (a, b) => a + Math.floor(rand() * (b - a + 1)), top = Math.round(9 + (speed - 1) * 22);
+  return quiz(DURATION.contas, 3, found => {
+    const kind = found > 1 && rand() < 0.35 ? 'x' : rand() < 0.55 ? '+' : '-'; let a = int(2, top), b = int(1, top);
+    if (kind === 'x') { a = int(2, 9); b = int(2, 5); } if (kind === '-' && b > a) [a, b] = [b, a];
+    const right = kind === '+' ? a + b : kind === '-' ? a - b : a * b, near = mix([-10, -3, -2, -1, 1, 2, 3, 10], rand).map(d => right + d).filter(v => v >= 0).slice(0, 3);
+    return { text: `${a} ${{ '+': '+', '-': '−', x: '×' }[kind]} ${b}`, right, options: mix([right, ...near], rand) };
+  });
+}
+
+// O chão tem placas coloridas; só a cor pedida não cai.
+export const TILE_COLORS = ['VERMELHO', 'AZUL', 'AMARELO', 'VERDE', 'ROXO', 'BRANCO'];
+function corcerta(round) {
+  const { seed, speed, mods } = round, rand = rng(seed), waves = [];
+  for (let t = 0.2, k = 0; ; k++) {
+    const show = Math.max(1.45, 3 / speed - k * 0.15), drop = t + show, target = Math.floor(rand() * 6);
+    if (drop + 1.1 > DURATION.corcerta) break;
+    const good = Math.max(2, 4 - Math.floor(k / 2)), tiles = mix([...Array(good).fill(target), ...Array.from({ length: 20 - good }, () => (target + 1 + Math.floor(rand() * 5)) % 6)], rand);
+    waves.push({ t, drop, end: drop + 1.1, target, tiles }); t = drop + 1.5;
+  }
+  const g = {
+    p: spot(round), t: 0, done: false, dead: false, waves,
+    get wave() { return waves.findLast(w => g.t >= w.t - 0.4) ?? waves[0]; },
+    tile: (x, y) => Math.min(3, Math.max(0, Math.floor(y / FIELD.h * 4))) * 5 + Math.min(4, Math.max(0, Math.floor(x / FIELD.w * 5))),
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt; movePlayer(g.p, input, dt, { max: 640, mods });
+      const w = g.wave; if (g.t >= w.drop && g.t < w.end && w.tiles[g.tile(g.p.x, g.p.y)] !== w.target) { g.dead = g.done = true; return; }
+      if (g.t >= DURATION.corcerta) g.done = true;
+    },
+    snap: () => [Math.round(g.p.x), Math.round(g.p.y), +g.dead],
+    result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
+  };
+  return g;
+}
+
+// Corra só quando o vigia estiver de costas.
+function batatinha({ seed, speed }) {
+  const rand = rng(seed), turns = [];
+  for (let t = 1.4 + rand() * 1.4; t < DURATION.batatinha;) { const end = t + 1 + rand() * 0.8; turns.push({ warn: t - 0.45 / speed, t, end }); t = end + (1.1 + rand() * 1.9) / Math.sqrt(speed); }
+  const g = {
+    t: 0, done: false, pos: 0, v: 0, goal: 100, caught: -9, finish: null, turns, event: null,
+    get watch() { return turns.some(w => g.t >= w.t && g.t < w.end); }, get warn() { return turns.some(w => g.t >= w.warn && g.t < w.t); },
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt; g.event = null;
+      const free = g.t > g.caught + 0.9;
+      g.v += ((input.hold && free ? 14.5 : 0) - g.v) * Math.min(1, dt * 16); g.pos = Math.max(0, g.pos + g.v * dt);
+      if (free && g.v > 3 && turns.some(w => g.t >= w.t + 0.22 && g.t < w.end)) { g.caught = g.t; g.pos = Math.max(0, g.pos - 35); g.v = 0; g.event = 'falsa'; }
+      if (g.pos >= g.goal) { g.finish = g.t; g.done = true; }
+      if (g.t >= DURATION.batatinha) g.done = true;
+    },
+    snap: () => [Math.round(g.pos * 10), g.finish != null ? 2 : g.t < g.caught + 0.9 ? 1 : 0],
+    result: () => g.finish != null ? { score: Math.round((1000 - g.finish) * 100) / 100, failed: false } : { score: Math.round(g.pos), failed: g.pos < 40 },
+  };
+  return g;
+}
+
+// Repita a sequência de cores; cada acerto deixa a próxima mais longa.
+function memoria({ seed, speed }) {
+  const rand = rng(seed), beat = 0.62 / Math.sqrt(speed);
+  const g = {
+    t: 0, done: false, found: 0, need: 2, seq: [], from: 0.4, at: 0, sel: 0, keys: false, lit: -1, press: -1, pressAt: -9, wrong: -9, event: null, beat,
+    get showing() { return g.t < g.from + g.seq.length * beat; },
+    fresh(len, wait) { g.seq = []; while (g.seq.length < len) { const v = Math.floor(rand() * 4); if (v !== g.seq.at(-1)) g.seq.push(v); } g.at = 0; g.from = g.t + wait; },
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt; g.event = null; const k = (g.t - g.from) / beat, was = g.lit;
+      g.lit = k >= 0 && k < g.seq.length && k % 1 < 0.72 ? g.seq[Math.floor(k)] : -1; if (g.lit >= 0 && was !== g.lit) g.event = 'nota' + g.lit;
+      const i = choose(g, input, 2, 4);
+      if (i != null && !g.showing && g.at < g.seq.length && g.t > g.wrong + 0.8) {
+        g.press = i; g.pressAt = g.t;
+        if (i !== g.seq[g.at]) { g.wrong = g.t; g.event = 'falsa'; g.fresh(g.seq.length, 1); }
+        else { g.event = 'nota' + i; if (++g.at === g.seq.length) { g.found++; g.fresh(g.seq.length + 1, 0.8); } }
+      }
+      if (g.t >= DURATION.memoria) g.done = true;
+    },
+    snap: () => [g.found],
+    result: () => ({ score: g.found, failed: g.found < g.need }),
+  };
+  g.fresh(2, 0.4); return g;
 }
 
 // Corrida de kart: acelera sozinho; você vira, freia e usa itens.
@@ -333,5 +417,5 @@ function corrida({ seed, speed, track: k = 0, slot = 0 }) {
 }
 export const raceScore = (prog, finish) => finish != null ? { score: 1000 - finish, failed: false } : { score: Math.max(0, prog * 100), failed: prog < 0.5 };
 
-const MAKERS = { bandeiras, corrida, desvia, naoaperta, pega, esmaga, batata, pula, equilibra, conta, acha, mira };
+const MAKERS = { bandeiras, contas, corcerta, batatinha, memoria, corrida, desvia, naoaperta, pega, esmaga, batata, pula, equilibra, conta, acha, mira };
 export const createGame = round => MAKERS[round.game](round);

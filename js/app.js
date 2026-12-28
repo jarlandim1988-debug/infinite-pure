@@ -4,7 +4,7 @@ import { createGame } from './games.js';
 import { cleanCode, cleanName, DURATION, TIMES } from './rules.js';
 import { HEROES, COLORS } from './heroes.js';
 import { Stage, portrait } from './stage.js';
-import { INFO, MOD_INFO, MOD_TIP, GUIDE, ROULETTE, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
+import { INFO, MOD_INFO, MOD_TIP, GUIDE, TOUCH, ROULETTE, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
 import { autopilot } from './bots.js';
 import { TRACKS } from './track.js';
 import { MISSIONS, loadStats, progress, isDone, hasSkin, afterRound, afterMatch } from './missions.js';
@@ -178,6 +178,7 @@ $('copy').onclick = async () => {
 // ---------- rodada ----------
 const keys = new Set(), pointer = { x: null, y: null };
 let presses = 0, confirm = 0, navX = 0, navY = 0, tap = null, choice = null, held = false, useItem = false;
+const btn = { x: 0, y: 0, hold: false }; // botões da tela
 function startRound(round) {
   stopPlay();
   round = { ...round, mods: round.mods.filter(m => MOD_INFO[m].games.includes(round.game)) };
@@ -192,8 +193,33 @@ function startRound(round) {
   $('stage').classList.add('spin'); paint(info.bg, info.sky);
   show('play'); drawStrip();
 }
-function stopPlay() { play = null; $('overlay').className = ''; $('overlay').replaceChildren(); hud(''); choices(null); item(null); $('stage').classList.remove('spin'); }
+function stopPlay() { play = null; $('overlay').className = ''; $('overlay').replaceChildren(); hud(''); choices(null); item(null); touchPad(null); $('stage').classList.remove('spin'); }
 function overlay(cls, ...nodes) { const o = $('overlay'); o.className = cls; o.replaceChildren(...nodes); }
+
+// ---------- botões para celular ----------
+let touch = matchMedia('(pointer: coarse)').matches;
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch) { touch = true; if (play?.goAt) touchPad(play.round.game); } }, true);
+function touchPad(game) {
+  btn.x = btn.y = 0; btn.hold = false;
+  const box = $('pad'), kinds = (touch && TOUCH[game]) || []; box.replaceChildren(); box.className = kinds.join(' '); $('stage').classList.toggle('pads', kinds.length > 0);
+  const add = (text, cls, down, up = () => {}, name = text) => {
+    const b = el('button', text, cls); b.type = 'button'; b.setAttribute('aria-label', name); const ids = new Set();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch {} ids.add(e.pointerId); b.classList.add('on'); down(e); });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, e => { if (ids.delete(e.pointerId) && !ids.size) { b.classList.remove('on'); up(); } });
+    b.addEventListener('contextmenu', e => e.preventDefault()); box.append(b); return b;
+  };
+  for (const k of kinds) {
+    if (k === 'anda') {
+      const stick = add('', 'stick', e => move(e), () => { btn.x = btn.y = 0; knob.style.transform = ''; }, 'Direcional'), knob = el('i'); stick.append(knob);
+      const move = e => { const r = stick.getBoundingClientRect(), R = r.width / 2, x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R, d = Math.hypot(x, y), s = d > 1 ? 1 / d : 1; btn.x = d < 0.18 ? 0 : x * s; btn.y = d < 0.18 ? 0 : y * s; knob.style.transform = `translate(${x * s * R * 0.6}px,${y * s * R * 0.6}px)`; };
+      stick.addEventListener('pointermove', e => { if (stick.classList.contains('on')) move(e); });
+    } else if (k === 'lados' || k === 'volante') {
+      const on = { l: 0, r: 0 }, set = () => { btn.x = on.r - on.l; };
+      add('◀', 'left', () => { on.l = 1; set(); }, () => { on.l = 0; set(); }, 'Esquerda'); add('▶', 'right', () => { on.r = 1; set(); }, () => { on.r = 0; set(); }, 'Direita');
+    } else if (k === 'freio') add('FREIO', 'brake', () => { btn.y = 1; }, () => { btn.y = 0; });
+    else add(k, 'act', () => { btn.hold = true; if (play?.phase === 'jogo' && k !== 'CORRER') { presses++; } }, () => { btn.hold = false; });
+  }
+}
 
 // Texto grande por cima da arena
 let hudKey = '';
@@ -221,7 +247,7 @@ function frame(now, dt) {
   if (!play.goAt) return tutorial(dt);
   if (now - play.goAt < TIMES.order * 1000) {
     if (play.phase !== 'ordem') {
-      play.phase = 'ordem'; sfx.order(); show('play'); stage.mount($('stage')); play.arena = openArena(stage, play.ctx); clearInput(); $('gameName').textContent = info.name; paint(info.bg, info.sky); $('stage').classList.remove('spin');
+      play.phase = 'ordem'; sfx.order(); show('play'); stage.mount($('stage')); play.arena = openArena(stage, play.ctx); clearInput(); $('gameName').textContent = info.name; paint(info.bg, info.sky); $('stage').classList.remove('spin'); touchPad(round.game);
       overlay('pop', el('b', info.name), ...round.mods.map(m => el('em', MOD_INFO[m].name)));
     }
     play.arena.update(game, dt); stage.render(dt); return;
@@ -237,7 +263,7 @@ function frame(now, dt) {
   const steer = arena.race && held && pointer.x != null ? Math.sign(pointer.x - box.clientWidth / 2) : 0; // na corrida, segurar um lado da tela vira
   while (play?.acc >= 1 / 120) {
     play.acc -= 1 / 120;
-    game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a') || steer, item: useItem, dy: has('ArrowDown', 's') - has('ArrowUp', 'w'), x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
+    game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a') || btn.x || steer, hold: btn.hold || has(' ', 'Enter') || (held && round.game === 'batatinha'), item: useItem, dy: has('ArrowDown', 's') - has('ArrowUp', 'w') || btn.y, x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
     if (presses && (['esmaga', 'pula', 'mira'].includes(round.game) || (round.game === 'batata' && game.holder === s.me))) sfx.tap();
     clearInput();
     if (game.event) sfx[game.event]();
@@ -258,7 +284,6 @@ function frame(now, dt) {
   }
 }
 // ---------- tutorial ----------
-const touch = matchMedia('(pointer: coarse)').matches;
 function tutorial(dt) {
   const { round } = play, info = INFO[round.game], guide = GUIDE[round.game];
   if (play.phase !== 'tutorial') {
@@ -283,7 +308,7 @@ function sendReady() { if (play?.phase === 'tutorial' && !play.ready.includes(s.
 $('ready').onclick = sendReady;
 // Demonstração: seu personagem jogando sozinho, em silêncio, com outro sorteio.
 function startDemo() {
-  const round = { ...play.round, seed: (play.round.seed ^ 0x5f3759) >>> 0, mods: [], speed: 1 }, me = { ...play.ctx.me, gone: false }, quiet = { thud() {} };
+  const round = { ...play.round, seed: (play.round.seed ^ 0x5f3759) >>> 0, mods: [], speed: 1 }, me = { ...play.ctx.me, gone: false }, quiet = { thud() {}, tick() {} };
   const g = createGame({ ...round, me: me.id, slot: 0, slots: 1 }); if (round.game === 'corrida') g.t = 2.4;
   play.demo = { g, drive: autopilot(round), arena: openArena(stage, { round, me, players: [me], peers: {}, hud() {}, choices() {}, item() {}, sfx: quiet }), wait: 0, seq: 0, next: 0 };
 }
@@ -301,7 +326,7 @@ function item(kind) { if (kind === itemKey) return; itemKey = kind; const b = $(
 
 // Pontos ao vivo de cada um, embaixo da arena
 function tally(id, d) {
-  const i = { pega: 2, esmaga: 0, acha: 0, mira: 1, bandeiras: 0 }[play.round.game]; if (i == null) return;
+  const i = { pega: 2, esmaga: 0, acha: 0, mira: 1, bandeiras: 0, contas: 0, memoria: 0 }[play.round.game]; if (i == null) return;
   const e = [...$('strip').children].find(x => x.dataset.id === String(id)); if (e) e.querySelector('strong').textContent = d[i];
 }
 function drawStrip() {
@@ -318,12 +343,12 @@ const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 
 const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
 addEventListener('keydown', e => {
   if (play?.phase === 'tutorial') { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); sendReady(); } return; }
-  if (['conta', 'bandeiras'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
+  if (['conta', 'bandeiras', 'contas', 'memoria'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
   if (!play || !GAME_KEYS.includes(keyOf(e)) || (e.target.closest?.('button') && !e.target.closest('#stage'))) return;
   e.preventDefault();
   if (e.repeat) return;
   const k = keyOf(e);
-  if (k === ' ' || k === 'Enter') { presses++; confirm++; } else { navX = { ArrowRight: 1, d: 1, ArrowLeft: -1, a: -1 }[k] ?? 0; navY = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[k] ?? 0; keys.add(k); pointer.x = pointer.y = null; }
+  if (k === ' ' || k === 'Enter') { presses++; confirm++; keys.add(k); } else { navX = { ArrowRight: 1, d: 1, ArrowLeft: -1, a: -1 }[k] ?? 0; navY = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[k] ?? 0; keys.add(k); pointer.x = pointer.y = null; }
 });
 addEventListener('keyup', e => keys.delete(keyOf(e)));
 addEventListener('blur', () => keys.clear());
@@ -341,8 +366,8 @@ function clearInput() { presses = confirm = navX = navY = 0; tap = choice = null
 const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 function detail(r, game) {
   if (r.gone) return 'Saiu';
-  if (r.failed) return { desvia: 'Achatado', batata: 'Explodiu', naoaperta: 'Errou a hora', pega: 'Ficou sem moedas', esmaga: 'Fraquinho', pula: 'Tropeçou', equilibra: 'Quebrou tudo', conta: 'Errou a conta', acha: 'Achou poucos', bandeiras: 'Acertou poucas', corrida: 'Ficou para trás', mira: 'Mira ruim' }[game];
-  return { desvia: 'Sobreviveu', batata: 'Escapou', naoaperta: `${(-r.score / 1000).toFixed(2).replace('.', ',')} s`, pega: `${r.score} moedas`, esmaga: `${r.score} toques`, pula: 'Pulou tudo', equilibra: 'Não caiu', conta: `Acertou em ${(-r.score / 1000).toFixed(1).replace('.', ',')} s`, acha: `Achou ${r.score}`, bandeiras: `${r.score} bandeiras`, corrida: r.score > 500 ? clock(1000 - r.score) : 'Não terminou', mira: `${r.score} pontos` }[game];
+  if (r.failed) return { desvia: 'Achatado', batata: 'Explodiu', naoaperta: 'Errou a hora', pega: 'Ficou sem moedas', esmaga: 'Fraquinho', pula: 'Tropeçou', equilibra: 'Quebrou tudo', conta: 'Errou a conta', acha: 'Achou poucos', bandeiras: 'Acertou poucas', contas: 'Errou as contas', memoria: 'Esqueceu tudo', corcerta: 'Caiu', batatinha: 'Não chegou', corrida: 'Ficou para trás', mira: 'Mira ruim' }[game];
+  return { desvia: 'Sobreviveu', batata: 'Escapou', naoaperta: `${(-r.score / 1000).toFixed(2).replace('.', ',')} s`, pega: `${r.score} moedas`, esmaga: `${r.score} toques`, pula: 'Pulou tudo', equilibra: 'Não caiu', conta: `Acertou em ${(-r.score / 1000).toFixed(1).replace('.', ',')} s`, acha: `Achou ${r.score}`, bandeiras: `${r.score} bandeiras`, contas: `${r.score} contas`, memoria: `${r.score} sequências`, corcerta: 'Ficou de pé', batatinha: r.score > 500 ? `Chegou em ${(1000 - r.score).toFixed(1).replace('.', ',')} s` : 'Quase chegou', corrida: r.score > 500 ? clock(1000 - r.score) : 'Não terminou', mira: `${r.score} pontos` }[game];
 }
 function drawBoard(rows, title, note, final, game) {
   $('boardTitle').textContent = title; $('boardNote').textContent = note; $('podium').hidden = true;
@@ -397,3 +422,5 @@ $('openMissions').onclick = () => { show('missions'); drawMissions(); };
 
 show('home');
 if (!stage) { $('error').textContent = 'Este aparelho não consegue mostrar 3D. Tente atualizar o navegador ou usar outro aparelho.'; for (const b of document.querySelectorAll('#home .big')) b.disabled = true; }
+
+if (location.hostname === 'localhost') window.rodada = () => play; // só para os testes

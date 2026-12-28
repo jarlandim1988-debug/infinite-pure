@@ -7,7 +7,7 @@ import { track, TRACKS, HALF, WALL } from '../js/track.js'; import { COUNTRIES }
 import { simulate } from '../js/bots.js'; import { rng } from '../js/rules.js';
 test('robôs: passam às vezes, falham às vezes, e a gravação cabe no tempo', () => {
   const top = { speed: 1.06 ** 9, mods: MODS };
-  for (const game of ['desvia', 'pega', 'pula', 'equilibra', 'esmaga', 'naoaperta', 'conta', 'acha', 'mira', 'bandeiras']) {
+  for (const game of ['desvia', 'pega', 'pula', 'equilibra', 'esmaga', 'naoaperta', 'conta', 'acha', 'mira', 'bandeiras', 'corcerta', 'batatinha', 'memoria', 'contas']) {
     const wins = l => { let k = 0; for (let seed = 0; seed < 60; seed++) { const r = simulate(round(game, { seed, ...l }), rng(seed + 999)); k += !r.result.failed; assert.ok(r.at <= DURATION[game] + .1, game); assert.ok(r.frames.length < 140 && r.frames.every(f => f.d.every(Number.isFinite))); } return Math.round(k / 60 * 100); };
     const easy = wins({}), hard = wins(top); console.log(game, easy, hard); assert.ok(easy >= 45, game + easy); assert.ok(hard >= 8, game + hard);
   }
@@ -88,4 +88,19 @@ test('corrida: robôs terminam, parado não, casca faz rodar', () => {
   for (const track of [0, 1, 2]) for (const speed of [1, 1.03 ** 9]) { const times = []; for (let seed = 0; seed < 8; seed++) { const r = simulate({ game: 'corrida', track, seed, speed, mods: [], slot: seed }, rng(seed)); assert.ok(!r.result.failed && r.result.score > 800, JSON.stringify(r.result)); times.push(Math.round(1000 - r.result.score)); } console.log(track, speed.toFixed(2), times.join(' ')); assert.ok(Math.min(...times) > 35 && Math.max(...times) < 110); }
   const g = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [] }); g.limit = 40; let n = 0; while (!g.done && n++ < 9999) g.update(dt, idle); assert.equal(g.result().failed, true);
   const h = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [] }); while (h.t < 3) h.update(dt, idle); h.traps.push({ k: 7, x: h.p.x, z: h.p.z + 3 }); let hit = null; for (let i = 0; i < 120; i++) { h.update(dt, idle); hit ??= h.gone; } assert.equal(hit, 7); assert.equal(h.traps.length, 0);
+});
+test('Faz a conta!: resposta certa e 4 opções diferentes', () => {
+  for (const speed of [1, 1.7]) for (let seed = 0; seed < 60; seed++) run(createGame(round('contas', { seed, speed })), g => { const [a, o, b] = g.q.text.split(' '); assert.equal(g.right, { '+': +a + +b, '−': a - b, '×': a * b }[o]); assert.equal(new Set(g.options).size, 4); assert.ok(g.options.includes(g.right) && g.options.every(v => v >= 0)); return { choice: g.options.indexOf(g.right) }; });
+});
+test('Cor certa!: sempre há placa certa, parado quase sempre cai, dá para fugir a pé', () => {
+  let k = 0; for (let seed = 0; seed < 60; seed++) { const g = createGame(round('corcerta', { seed, speed: 1.7 })); assert.ok(g.waves.length >= 4); for (const w of g.waves) assert.ok(w.tiles.length === 20 && w.tiles.filter(c => c === w.target).length >= 2); k += run(createGame(round('corcerta', { seed }))).failed; }
+  assert.ok(k > 50);
+});
+test('Batatinha: correr sempre é visto, parado não chega, obedecer chega', () => {
+  let ok = 0; for (let seed = 0; seed < 40; seed++) { const a = createGame(round('batatinha', { seed })); run(a, () => ({ hold: true })); assert.ok(a.caught > 0); assert.equal(run(createGame(round('batatinha', { seed }))).failed, true); const b = createGame(round('batatinha', { seed })); run(b, g => ({ hold: !g.watch && !g.warn })); assert.equal(b.caught, -9); ok += b.finish != null; }
+  console.log('batatinha chega', ok); assert.ok(ok > 28);
+});
+test('Memória!: repetir certo cresce, errar não conta', () => {
+  let k = 0; const g = createGame(round('memoria')); run(g, g => !g.showing && ++k % 20 === 0 ? { choice: g.seq[g.at] } : {}); assert.ok(g.found >= 3); assert.equal(g.seq.length, g.found + 2);
+  assert.equal(run(createGame(round('memoria')), g => !g.showing ? { choice: (g.seq[g.at] + 1) % 4 } : {}).score, 0);
 });

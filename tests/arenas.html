@@ -3,16 +3,16 @@ import { Stage } from '../js/stage.js'; import { openArena, INFO, flagImage } fr
 const only = new URLSearchParams(location.search).get('so');
 await document.fonts.load('40px "Lilita One"');
 const q = new URLSearchParams(location.search), mods = q.get('caos') ? MODS : [], n = +(q.get('n') ?? 4), tall = q.get('alto'), st = new Stage(); st.dpr = 1;
-const at = { desvia: 4, batata: 3, naoaperta: 1.5, pega: 4, esmaga: 3, pula: 3.2, equilibra: 3, conta: 2.5, acha: 1.5, mira: 1.6, bandeiras: 3, corrida: 9 };
+const at = { desvia: 4, batata: 3, naoaperta: 1.5, pega: 4, esmaga: 3, pula: 3.2, equilibra: 3, conta: 2.5, acha: 1.5, mira: 1.6, bandeiras: 3, corrida: 9, corcerta: 2, batatinha: 3, memoria: 1.1, contas: 2 };
 const box = document.createElement('div'); box.style = `position:fixed;left:-9999px;width:360px;height:${tall ? 560 : 330}px`; document.body.append(box); st.mount(box);
 for (const img of ['br']) flagImage(img); // caminho relativo ao site
 for (const game of Object.keys(at)) {
-  if (only && only !== game) continue;
+  if (only && !only.split(',').includes(game)) continue;
   const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fê', 'Gabi', 'Hugo'][i], avatar: i % 5, color: i, skin: i > 4 ? i * 2 : 0 })), round = { n: 1, game, seed: 11, speed: 1, mods, track: +(q.get('pista') ?? 0) }, peers = {}; let said = '';
   const tapes = game === 'batata' ? [] : players.slice(1).map((p, i) => [p.id, simulate({ ...round, slot: i + 1 }, () => ((i + 3) * .137 + Math.random() * .5) % 1).frames]);
-  const g = createGame({ ...round, me: 'p0', slot: 0, slots: n }), a = openArena(st, { round, me: players[0], players, peers, hud: (m, s) => { said = m + ' ' + s; }, choices() {}, sfx: { thud() {} } });
+  const g = createGame({ ...round, me: 'p0', slot: 0, slots: n }), a = openArena(st, { round, me: players[0], players, peers, hud: (m, s) => { said = m + ' ' + s; }, choices() {}, sfx: { thud() {}, tick() {} } });
   if (game === 'batata') g.bomb({ holder: 'p0', need: 4, seq: 1 });
-  for (let t = 0; t < at[game]; t += 1 / 30) { for (const [id, f] of tapes) for (const x of f) if (x.t <= t && x.d) peers[id] = x.d; g.update(1 / 30, game === 'corrida' ? (window.ap ??= autopilot(round))(g) : { dx: game === 'equilibra' ? -Math.sign(g.a + g.v * .4) * (mods.length ? -1 : 1) : Math.sign(Math.sin(t * 2)) * (game === 'pega'), dy: 0, x: null, y: null, presses: game === 'esmaga' ? +(Math.random() < .3) : game === 'pula' ? +(g.blocks.some(b => g.t >= b.t && g.bx(b) > g.x && g.bx(b) - g.x < 200) && !g.y) : 0 }); a.update(g, 1 / 30); st.t += 1 / 30; }
+  for (let t = 0; t < at[game]; t += 1 / 30) { for (const [id, f] of tapes) for (const x of f) if (x.t <= t && x.d) peers[id] = x.d; g.update(1 / 30, game === 'corrida' ? (window.ap ??= autopilot(round))(g) : { hold: !g.watch && !g.warn, dx: game === 'equilibra' ? -Math.sign(g.a + g.v * .4) * (mods.length ? -1 : 1) : Math.sign(Math.sin(t * 2)) * (game === 'pega'), dy: 0, x: null, y: null, presses: game === 'esmaga' ? +(Math.random() < .3) :  game === 'pula' ? +(g.blocks.some(b => g.t >= b.t && g.bx(b) > g.x && g.bx(b) - g.x < 200) && !g.y) : 0 }); a.update(g, 1 / 30); st.t += 1 / 30; }
   if (game === 'bandeiras') { const i = flagImage(g.q.code); await i.decode().catch(() => {}); a.update(g, .01); }
   st.render(.001); const c = document.createElement('canvas'); c.width = 360; c.height = tall ? 560 : 330; const x = c.getContext('2d'), gr = x.createRadialGradient(180, 140, 0, 180, 140, 300); gr.addColorStop(0, INFO[game].sky); gr.addColorStop(1, INFO[game].bg); x.fillStyle = gr; x.fillRect(0, 0, 360, 600); x.drawImage(st.canvas, 0, 0, 360, c.height); x.font = '26px "Lilita One"'; x.fillStyle = '#1c1230'; x.fillText(said, 8, 28); document.getElementById('g').append(c);
 }

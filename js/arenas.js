@@ -3,7 +3,7 @@ import * as T from '../vendor/three.js';
 import { Hero, HEROES } from './heroes.js';
 import { prop, island, log, fence } from './props.js';
 import { actor, label, isCalm } from './stage.js';
-import { FIELD } from './games.js';
+import { FIELD, TILE_COLORS } from './games.js';
 import { race } from './race.js';
 
 export const INFO = {
@@ -18,32 +18,41 @@ export const INFO = {
   acha: { name: 'Acha o diferente!', hint: 'Toque em quem não combina com os outros', bg: '#ff93cb', sky: '#ffd6ec' },
   mira: { name: 'Na mosca!', hint: 'Aperte quando o alvo estiver no meio', bg: '#7f9bff', sky: '#cdd9ff' },
   bandeiras: { name: 'Bandeiras!', hint: 'De que país é essa bandeira?', bg: '#1fb3a6', sky: '#c9fff2' },
+  corcerta: { name: 'Cor certa!', hint: 'Corra para a cor pedida', bg: '#8a5cff', sky: '#d9c9ff' },
+  batatinha: { name: 'Batatinha 1, 2, 3!', hint: 'Corra só quando o vigia não olhar', bg: '#ff8f3d', sky: '#ffe0a8' },
+  memoria: { name: 'Memória!', hint: 'Repita a sequência de cores', bg: '#3657d6', sky: '#a9bcff' },
+  contas: { name: 'Faz a conta!', hint: 'Quanto dá?', bg: '#2fae7a', sky: '#c4f5da' },
   corrida: { name: 'Corrida!', hint: 'Três voltas: chegue na frente', bg: '#4db8ff', sky: '#d8f3ff' },
 };
 export const ROULETTE = Object.keys(INFO).filter(g => g !== 'corrida');
 const ALL = ROULETTE;
 // Tela de tutorial: objetivo, dica e comandos no PC e no celular.
-const MOVE = { pc: [['← ↑ ↓ →', 'mexer'], ['Mouse', 'ir até o cursor']], cel: [['Arraste o dedo', 'ir até ele']] }, PRESS = (o, cel = 'Toque na tela') => ({ pc: [['Espaço', o], ['Clique', o]], cel: [[cel, o]] });
+const MOVE = { pc: [['← ↑ ↓ →', 'mexer'], ['Mouse', 'ir até o cursor']], cel: [['Direcional', 'mexer'], ['Arraste o dedo', 'ir até ele']] }, PRESS = (o, cel) => ({ pc: [['Espaço', o], ['Clique', o]], cel: [[cel, o]] });
 export const GUIDE = {
   desvia: { goal: 'Sobreviva até o tempo acabar.', tip: 'As sombras mostram onde vai cair. Quem é acertado sai e fica com 0.', ...MOVE },
-  batata: { goal: 'Não esteja com a bomba quando ela explodir.', tip: 'Quando a bomba cair em você, aperte várias vezes para passar. Ninguém sabe a hora da explosão!', ...PRESS('passar a bomba', 'Toque rápido') },
-  naoaperta: { goal: 'Seja o mais rápido a apertar quando aparecer JÁ! no botão verde.', tip: 'O jogo mente! Ignore as outras cores e frases. Apertou cedo, perdeu.', ...PRESS('apertar o botão') },
+  batata: { goal: 'Não esteja com a bomba quando ela explodir.', tip: 'Quando a bomba cair em você, aperte várias vezes para passar. Ninguém sabe a hora da explosão!', ...PRESS('passar a bomba', 'Botão PASSAR') },
+  naoaperta: { goal: 'Seja o mais rápido a apertar quando aparecer JÁ! no botão verde.', tip: 'O jogo mente! Ignore as outras cores e frases. Apertou cedo, perdeu.', ...PRESS('apertar', 'Botão APERTAR') },
   pega: { goal: 'Pegue mais moedas que os outros.', tip: 'Moeda vale +1 e caveira vale -2. Terminar com 0 ou menos é derrota.', ...MOVE },
-  esmaga: { goal: 'Dê o máximo de marteladas na melancia.', tip: 'Passe do mínimo que aparece na tela, senão não vale.', ...PRESS('martelar', 'Toque sem parar') },
-  pula: { goal: 'Chegue ao fim sem tropeçar.', tip: 'Pule quando o tronco ou a cerca estiver bem perto. Um tropeço e acabou.', ...PRESS('pular') },
-  equilibra: { goal: 'Não deixe a pilha de pratos cair.', tip: 'A pilha tomba para um lado? Empurre para o outro. As setas na tela ajudam.', pc: [['← →', 'equilibrar'], ['Mouse', 'lado da tela']], cel: [['Segure à esquerda ou à direita', 'equilibrar']] },
+  esmaga: { goal: 'Dê o máximo de marteladas na melancia.', tip: 'Passe do mínimo que aparece na tela, senão não vale.', ...PRESS('martelar sem parar', 'Botão MARTELAR') },
+  pula: { goal: 'Chegue ao fim sem tropeçar.', tip: 'Pule quando o tronco ou a cerca estiver bem perto. Um tropeço e acabou.', ...PRESS('pular', 'Botão PULAR') },
+  equilibra: { goal: 'Não deixe a pilha de pratos cair.', tip: 'A pilha tomba para um lado? Empurre para o outro. As setas na tela ajudam.', pc: [['← →', 'equilibrar'], ['Mouse', 'lado da tela']], cel: [['Botões ◀ ▶', 'equilibrar']] },
   conta: { goal: 'Descubra quantos personagens pedidos estão na arena.', tip: 'Eles não param quietos e somem logo. Quem acerta mais rápido ganha mais.', pc: [['1 2 3 4', 'escolher'], ['Clique', 'na resposta']], cel: [['Toque', 'na resposta']] },
   acha: { goal: 'Ache o personagem diferente o máximo de vezes.', tip: 'Pode ser outro personagem, alguém de costas ou com chapéu. Errar trava você um instante.', pc: [['Clique', 'no diferente'], ['← ↑ ↓ → e Espaço', 'escolher']], cel: [['Toque', 'no diferente']] },
-  mira: { goal: 'Jogue 3 tomates bem no meio do alvo.', tip: 'Aperte quando o alvo passar na linha tracejada. Precisa de 100 pontos no total.', ...PRESS('jogar o tomate') },
+  mira: { goal: 'Jogue 3 tomates bem no meio do alvo.', tip: 'Aperte quando o alvo passar na linha tracejada. Precisa de 100 pontos no total.', ...PRESS('jogar o tomate', 'Botão JOGAR') },
   bandeiras: { goal: 'Acerte de que país é cada bandeira, o máximo que conseguir.', tip: 'Precisa de 3 acertos. Errar faz você perder tempo.', pc: [['1 2 3 4', 'escolher'], ['Clique', 'na resposta']], cel: [['Toque', 'na resposta']] },
-  corrida: { goal: 'Complete 3 voltas e chegue na frente.', tip: 'O kart acelera sozinho. Passe nas setas azuis para ganhar turbo e pegue caixas: turbo ou casca de banana.', pc: [['← →', 'virar'], ['↓', 'frear'], ['Espaço', 'usar o item']], cel: [['Segure à esquerda ou à direita', 'virar'], ['Botão do item', 'usar']] },
+  corcerta: { goal: 'Esteja na cor pedida quando o resto do chão cair.', tip: 'Olhe a placa gigante no fundo: ela mostra a cor e o símbolo. Fica cada vez mais rápido.', ...MOVE },
+  batatinha: { goal: 'Chegue à linha de chegada primeiro.', tip: 'Quando o vigia olhar, solte na hora! Quem for visto correndo volta para trás.', pc: [['Segure Espaço', 'correr'], ['Solte', 'virar estátua']], cel: [['Segure CORRER', 'correr'], ['Solte', 'virar estátua']] },
+  memoria: { goal: 'Decore as cores que acendem e repita na mesma ordem.', tip: 'A cada acerto, a sequência cresce. Precisa de 2 acertos.', pc: [['Clique', 'na cor'], ['1 2 3 4', 'escolher']], cel: [['Toque', 'na cor']] },
+  contas: { goal: 'Acerte o máximo de contas que conseguir.', tip: 'Precisa de 3 acertos. Errar faz você perder tempo.', pc: [['1 2 3 4', 'escolher'], ['Clique', 'na resposta']], cel: [['Toque', 'na resposta']] },
+  corrida: { goal: 'Complete 3 voltas e chegue na frente.', tip: 'O kart acelera sozinho. Passe nas setas azuis para ganhar turbo e pegue caixas: turbo ou casca de banana.', pc: [['← →', 'virar'], ['↓', 'frear'], ['Espaço', 'usar o item']], cel: [['Botões ◀ ▶', 'virar'], ['FREIO', 'frear'], ['Botão do item', 'usar']] },
 };
+export const TOUCH = { desvia: ['anda'], pega: ['anda'], corcerta: ['anda'], equilibra: ['lados'], corrida: ['volante', 'freio'], pula: ['PULAR'], esmaga: ['MARTELAR'], batata: ['PASSAR'], naoaperta: ['APERTAR'], mira: ['JOGAR'], batatinha: ['CORRER'] };
 export const MOD_TIP = { invertido: 'esquerda vira direita', girando: 'a câmera não para', gelo: 'você escorrega', gigante: 'tudo maior' };
 export const MOD_INFO = {
-  invertido: { name: 'Controles invertidos', games: ['desvia', 'pega', 'equilibra'] },
+  invertido: { name: 'Controles invertidos', games: ['desvia', 'pega', 'corcerta', 'equilibra'] },
   girando: { name: 'Câmera maluca', games: ALL },
-  gelo: { name: 'Gelo no chão', games: ['desvia', 'pega'] },
-  gigante: { name: 'Tudo gigante', games: ALL.filter(g => g !== 'conta') },
+  gelo: { name: 'Gelo no chão', games: ['desvia', 'pega', 'corcerta'] },
+  gigante: { name: 'Tudo gigante', games: ['desvia', 'pega', 'batata', 'naoaperta', 'esmaga', 'pula', 'equilibra', 'acha', 'mira'] },
 };
 
 const X = x => (x - FIELD.w / 2) / 100, Z = y => (y - FIELD.h / 2) / 100;
@@ -69,11 +78,11 @@ const big = c => c.round.mods.includes('gigante');
 // Arena de andar: usada por Desvia! e Pega tudo!.
 function field(st, c, colors) {
   const ice = c.round.mods.includes('gelo');
-  st.set.add(island(10, 7.6, ...(ice ? ['#d9f6ff', '#b5e6fa'] : colors)));
+  if (colors) st.set.add(island(10, 7.6, ...(ice ? ['#d9f6ff', '#b5e6fa'] : colors)));
   const clouds = sky(st, [['arvore', -6.6, -4.6, 1.1], ['arvore', 6.7, -4.4, 1.3], ['palmeira', -6.8, 3.6], ['presente', 6.7, 3.4, 1.1]]);
   st.look([0, .3, 0], [0, 1.2, 1], 11.2, 9.2);
   const n = c.players.length, acts = c.players.map((p, i) => { const h = actor(p, c.me.id, big(c) ? .78 : .62); h.root.position.set(X(FIELD.w / 2 + (n > 1 ? Math.cos(i / n * 6.283) * 230 : 0)), 0, Z(FIELD.h / 2 + (n > 1 ? Math.sin(i / n * 6.283) * 170 : 0))); st.set.add(h.root); return h; });
-  return { point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + FIELD.w / 2, y: p.z * 100 + FIELD.h / 2 }; }, walk(g, dt, ko) {
+  return { acts, point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + FIELD.w / 2, y: p.z * 100 + FIELD.h / 2 }; }, walk(g, dt, ko) {
     clouds(st.t);
     for (const h of acts) {
       const d = data(c, h, g), o = h.root.position; let v = 0;
@@ -260,7 +269,7 @@ const ARENAS = {
 ARENAS.corrida = race;
 const flags = new Map();
 export function flagImage(code) { if (!flags.has(code)) { const i = new Image(); i.src = `vendor/flags/${code}.svg`; flags.set(code, i); } return flags.get(code); }
-ARENAS.bandeiras = (st, c) => {
+const board = draw => (st, c) => {
   const acts = c.players.map((p, i) => { const h = actor(p, c.me.id, .7), k = i % 2 ? 1 : -1; h.root.position.set(k * (3.3 + Math.floor(i / 2) * 1.35), 0, .8 - Math.floor(i / 2) * .5); h.root.rotation.y = -k * .45; st.set.add(h.root); h.n = 0; h.at = -9; return h; });
   st.set.add(island(Math.max(10, c.players.length * 1.4 + 5), 6.5, '#8be0b0', '#79d3a0')); const clouds = sky(st, [['arvore', -5.6, -2.8, 1.2, -.2], ['arvore', 5.7, -2.8, 1.3, -.2]]);
   const pole = own(new T.Mesh(new T.CylinderGeometry(.09, .11, 6.4, 16), new T.MeshStandardMaterial({ color: '#e9ecf5', roughness: .3 }))); pole.position.set(-2.35, 3.2, -1); pole.castShadow = true; const knob = own(new T.Mesh(new T.SphereGeometry(.2, 16, 12), new T.MeshStandardMaterial({ color: '#ffc21a', roughness: .3 }))); knob.position.set(-2.35, 6.5, -1);
@@ -268,12 +277,65 @@ ARENAS.bandeiras = (st, c) => {
   const cloth = own(new T.Mesh(new T.PlaneGeometry(4.6, 3.45, 24, 8), new T.MeshBasicMaterial({ map, side: T.DoubleSide, toneMapped: false }))), pos = cloth.geometry.attributes.position, base = Float32Array.from(pos.array); cloth.position.set(.02, 4.55, -1); st.set.add(pole, knob, cloth);
   st.look([0, 3, 0], [0, .12, 1], 7.4, 7.6); let shown = null;
   return { update(g, dt) {
-    clouds(st.t); const img = flagImage(g.q.code); flagImage(g.codes[(g.codes.indexOf(g.q.code) + 1) % g.codes.length]); // já busca a próxima
-    if (shown !== g.q.code && img.complete && img.naturalWidth) { shown = g.q.code; x.clearRect(0, 0, 512, 384); x.drawImage(img, 0, 0, 512, 384); x.strokeStyle = '#1c123055'; x.lineWidth = 4; x.strokeRect(2, 2, 508, 380); map.needsUpdate = true; }
-    cloth.visible = shown === g.q.code;
+    clouds(st.t); if (shown !== g.q) { cloth.visible = false; if (draw(g, x, c)) { shown = g.q; cloth.visible = true; map.needsUpdate = true; } }
     for (let i = 0; i < pos.count; i++) { const u = (base[i * 3] + 2.3) / 4.6; pos.setZ(i, Math.sin(u * 7 - st.t * (isCalm() ? 1 : 5)) * .16 * u); pos.setY(i, base[i * 3 + 1] - u * u * .12); } pos.needsUpdate = true;
     for (const h of acts) { const n = data(c, h, g)?.[0] ?? 0; if (n > h.n) { h.n = n; h.at = st.t; st.burst(h.root.position.x, 2, h.root.position.z, ['#2fe04f', '#ffffff', '#ffd21f'], 10); } h.pose(dt, st.t - h.at < .7 ? 'win' : h.p.id === c.me.id && g.stun > .4 ? 'ko' : 'idle'); }
     c.hud(String(g.found), g.found < g.need ? `mínimo ${g.need}` : 'continua!', g.found >= g.need ? '#2fe04f' : '#ffffff'); c.choices(g);
+  } };
+};
+ARENAS.bandeiras = board((g, x) => {
+  const img = flagImage(g.q.code); flagImage(g.codes[(g.codes.indexOf(g.q.code) + 1) % g.codes.length]); // já busca a próxima
+  if (!img.complete || !img.naturalWidth) return false;
+  x.clearRect(0, 0, 512, 384); x.drawImage(img, 0, 0, 512, 384); x.strokeStyle = '#1c123055'; x.lineWidth = 4; x.strokeRect(2, 2, 508, 380); return true;
+});
+ARENAS.contas = board((g, x) => {
+  x.fillStyle = '#1f5a44'; x.fillRect(0, 0, 512, 384); x.strokeStyle = '#c98a4a'; x.lineWidth = 26; x.strokeRect(13, 13, 486, 358);
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '130px "Lilita One", "Arial Black", sans-serif'; x.fillText(g.q.text, 256, 165, 440); x.fillStyle = '#ffe27a'; x.font = '84px "Lilita One", "Arial Black", sans-serif'; x.fillText('= ?', 256, 295); return true;
+});
+const PAINT = ['#ff3d4d', '#2f7dff', '#ffcf1a', '#22c94a', '#b04dff', '#ffffff'];
+// Placa com cor e símbolo, para dar para jogar mesmo sem distinguir as cores.
+function tileMat(i) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = PAINT[i]; x.fillRect(0, 0, 128, 128); x.fillStyle = x.strokeStyle = '#1c1230aa'; x.lineWidth = 13; x.beginPath();
+  if (i === 0) x.arc(64, 64, 30, 0, 7); if (i === 1) x.rect(38, 38, 52, 52); if (i === 2) { x.moveTo(64, 30); x.lineTo(98, 92); x.lineTo(30, 92); x.closePath(); }
+  if (i === 3) for (let k = 0; k < 10; k++) { const r = k % 2 ? 16 : 38, a = k * Math.PI / 5 - Math.PI / 2; x.lineTo(64 + Math.cos(a) * r, 66 + Math.sin(a) * r); }
+  if (i === 4) { x.moveTo(36, 36); x.lineTo(92, 92); x.moveTo(92, 36); x.lineTo(36, 92); x.stroke(); } else if (i === 5) { x.arc(64, 64, 28, 0, 7); x.stroke(); } else x.fill();
+  const map = new T.CanvasTexture(cv); map.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map, roughness: .55 });
+}
+ARENAS.corcerta = (st, c) => {
+  const f = field(st, c, null), mats = PAINT.map((_, i) => tileMat(i)), geo = new T.BoxGeometry(1.94, .4, 1.84), tiles = []; const keep = own(new T.Mesh(geo, mats[0])); keep.visible = false; st.set.add(keep);
+  for (let i = 0; i < 20; i++) { const m = new T.Mesh(geo, mats[0]); m.position.set((i % 5 - 2) * 2, -.2, (Math.floor(i / 5) - 1.5) * 1.9); m.receiveShadow = m.castShadow = true; st.set.add(m); tiles.push(m); }
+  const sign = new T.Mesh(new T.BoxGeometry(2.6, 2.6, .3), mats[0]); own(sign); sign.position.set(0, 2.2, -5.6); st.set.add(sign); st.look([0, .5, -.6], [0, 1.05, 1], 11.2, 10); let wave = null;
+  return { point: f.point, update(g, dt) {
+    f.walk(g, dt, true); const w = g.wave, left = w.drop - g.t;
+    if (w !== wave) { wave = w; tiles.forEach((m, i) => { m.material = mats[w.tiles[i]]; }); sign.material = mats[w.target]; sign.scale.setScalar(.2); c.sfx.tick?.(); }
+    sign.scale.setScalar(sign.scale.x + (1 - sign.scale.x) * ease(dt, 10)); sign.rotation.y = Math.sin(st.t * 2) * .25;
+    tiles.forEach((m, i) => { const bad = w.tiles[i] !== w.target, fall = bad && g.t >= w.drop && g.t < w.end + .1; if (fall) { if (m.position.y > -.3) c.sfx.thud(); m.position.y -= dt * (4 - m.position.y * 5); m.visible = m.position.y > -14; } else { m.visible = true; m.position.y += (-.2 - m.position.y) * ease(dt, 14); } m.position.x = (i % 5 - 2) * 2 + (bad && left < .6 && left > 0 && !isCalm() ? Math.sin(st.t * 60 + i) * .05 : 0); });
+    for (const h of f.acts) if (h.dead) { h.root.position.y -= dt * 11; h.root.visible = h.root.position.y > -14; }
+    c.hud(g.dead ? 'CAIU!' : g.t >= w.drop ? 'UFA!' : TILE_COLORS[w.target], '', g.dead ? '#ff4b4b' : g.t >= w.drop ? '#2fe04f' : PAINT[w.target]);
+  } };
+};
+ARENAS.batatinha = (st, c) => {
+  const n = c.players.length, gap = 1.25, wide = Math.max(6.4, n * gap + 1.4), acts = row(st, c, gap, 4, .62, Math.PI), clouds = sky(st, [['arvore', -wide / 2 - 1.2, -4, 1.4], ['arvore', wide / 2 + 1.2, -4.4, 1.5], ['palmeira', -wide / 2 - 1.2, 1.5, 1.2], ['palmeira', wide / 2 + 1.2, 1.8, 1.2]]);
+  st.set.add(island(wide, 13, '#f7d27c', '#efc465')); const line = own(new T.Mesh(new T.PlaneGeometry(wide, .45), new T.MeshBasicMaterial({ color: '#ff3d5a', toneMapped: false }))); line.rotation.x = -Math.PI / 2; line.position.set(0, .04, -4); st.set.add(line);
+  const boss = new Hero((c.me.avatar + 2) % 5), eye = own(new T.Mesh(new T.CircleGeometry(3.2, 40), new T.MeshBasicMaterial({ color: '#ff2440', transparent: true, opacity: .35, depthWrite: false, toneMapped: false }))); boss.root.scale.setScalar(1.45); boss.root.position.z = -5.7; eye.rotation.x = -Math.PI / 2; eye.position.set(0, .05, -5.4); st.set.add(boss.root, eye);
+  st.look([0, 1, -.8], [0, .8, 1], Math.max(7.4, wide), 12); let was = false;
+  return { update(g, dt) {
+    clouds(st.t); const see = g.watch, warn = g.warn; if (see && !was) st.shake = .25; was = see; eye.visible = see;
+    const to = see ? 0 : warn ? 1.9 : Math.PI; boss.root.rotation.y += (to - boss.root.rotation.y) * ease(dt, see ? 24 : 9); boss.pose(dt, see ? 'idle' : 'hold');
+    for (const h of acts) { const d = data(c, h, g) ?? [0, 0], mine = h.p.id === c.me.id, z = 4 - d[0] / 10 * .08, o = h.root.position, dz = z - o.z; o.z += dz * (mine ? 1 : ease(dt, 11)); const moving = mine ? g.v > 1.5 && !g.done : Math.abs(dz) > .05; h.pose(dt, d[1] === 2 ? 'win' : d[1] === 1 ? 'ko' : moving ? 'run' : 'idle'); if (d[1] === 1 && !h.seen) st.burst(o.x, 1.4, o.z, ['#ff3d5a', '#ffffff'], 14); h.seen = d[1] === 1; }
+    c.hud(g.finish != null ? 'CHEGOU!' : g.t < g.caught + .9 ? 'FOI VISTO!' : see ? 'PAROU!' : warn ? '1, 2, 3!' : 'CORRE!', '', see || g.t < g.caught + .9 ? '#ff4b4b' : warn ? '#ffd21f' : '#2fe04f');
+  } };
+};
+ARENAS.memoria = (st, c) => {
+  st.set.add(island(9, 8.4, '#6f8cff', '#5f7cf2', { side: '#26389a' })); const clouds = sky(st, [['presente', -5.7, -4], ['presente', 5.7, -4]]), DARK = ['#a51f2f', '#1a4aa8', '#b08a0a', '#12802c'], pads = [], hits = [];
+  for (let i = 0; i < 4; i++) { const m = own(new T.Mesh(new T.RoundedBoxGeometry(3, .55, 2.5, 3, .2), new T.MeshStandardMaterial({ color: DARK[i], roughness: .35 }))); m.position.set((i % 2 - .5) * 3.4, .25, (Math.floor(i / 2) - .5) * 2.9 + .8); m.receiveShadow = m.castShadow = true; const s = label(String(i + 1), '#ffffff', .9); s.position.set(m.position.x, .9, m.position.z); st.set.add(m, s); m.updateMatrixWorld(); m.userData.i = i; pads.push(m); hits.push(m); }
+  const n = c.players.length, acts = c.players.map((p, i) => { const h = actor(p, c.me.id, .62); h.root.position.set((i - (n - 1) / 2) * Math.min(1.5, 9 / n), 0, -3.2); st.set.add(h.root); h.n = 0; h.at = -9; return h; });
+  st.look([0, .7, 0], [0, 1.2, 1], 9.2, 9.6);
+  return { pick: (px, py) => st.hit(px, py, hits)?.userData.i ?? -1, update(g, dt) {
+    clouds(st.t); const hit = g.t - g.pressAt < .22 ? g.press : -1, bad = g.t - g.wrong < .8;
+    pads.forEach((m, i) => { const on = g.lit === i || hit === i; m.material.color.set(on ? PAINT[i] : DARK[i]); m.material.emissive.set(on ? PAINT[i] : g.keys && g.sel === i ? '#333366' : '#000000'); m.material.emissiveIntensity = on ? .75 : 1; m.position.y += ((hit === i ? .08 : g.lit === i ? .42 : .25) - m.position.y) * ease(dt, 25); });
+    for (const h of acts) { const v = data(c, h, g)?.[0] ?? 0; if (v > h.n) { h.n = v; h.at = st.t; st.burst(h.root.position.x, 1.8, h.root.position.z, ['#2fe04f', '#ffffff', '#ffd21f'], 10); } h.pose(dt, st.t - h.at < .8 ? 'win' : bad && h.p.id === c.me.id ? 'ko' : 'idle'); }
+    c.hud(bad ? 'ERROU!' : g.showing ? 'OLHA...' : 'REPETE!', `${g.found} ${g.found === 1 ? 'acerto' : 'acertos'}, mínimo ${g.need}`, bad ? '#ff4b4b' : g.showing ? '#ffd21f' : '#2fe04f');
   } };
 };
 export function openArena(st, ctx) { st.clear(); st.sway = ctx.round.mods.includes('girando'); return ARENAS[ctx.round.game](st, ctx); }
