@@ -1,8 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Host } from '../js/host.js';
+import { Host } from '../js/host.js'; import { buildMatch, rng } from '../js/rules.js';
+let seed = 1; while (!buildMatch(Math.floor(rng(seed)() * 2 ** 31), 10).some(r => r.game === 'batata')) seed++; // sorteio fixo que tem a bomba
 const make = (t, n = 3, rounds = 10) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const log = [], h = new Host(m => log.push(m));
+  const log = [], h = new Host(m => log.push(m), { rand: rng(seed) });
   for (let i = 0; i < n; i++) h.add({ id: 'p' + i, name: 'P' + i, avatar: 0 });
   h.setRounds(rounds);
   return { h, log, last: k => log.findLast(m => m.type === k), tick: s => { for (let i = 0; i < s * 10; i++) t.mock.timers.tick(100); } };
@@ -17,7 +18,7 @@ test('sala: limites, bonecos únicos e nomes limpos', t => {
 test('sozinho não começa', t => { const { h } = make(t, 1); h.start(); assert.equal(h.phase, 'lobby'); });
 test('partida completa termina mesmo sem nenhuma resposta', t => {
   const { h, log, last, tick } = make(t, 3, 10);
-  h.start(); tick(400);
+  h.start(); tick(460);
   assert.equal(h.phase, 'end'); assert.equal(log.filter(m => m.type === 'scores').length, 10);
   assert.equal(last('end').rows.length, 3);
 });
@@ -36,7 +37,7 @@ test('resultados: ignora inválido, repetido e rodada errada', t => {
 test('bomba: quem cai passa adiante; só o dono passa; o dono da explosão perde', t => {
   const { h, last, tick } = make(t, 3);
   h.start(); while (h.round.game !== 'batata') tick(1);
-  while (!h.bomb) tick(.1);
+  while (!h.bomb) tick(1);
   const a = h.bomb.holder; h.receive(['p0', 'p1', 'p2'].find(x => x !== a), { type: 'pass', seq: h.bomb.seq }); assert.equal(h.bomb.holder, a);
   h.remove(a); assert.notEqual(h.bomb.holder, a);
   const b = h.bomb.holder; h.receive(b, { type: 'pass', seq: h.bomb.seq }); assert.notEqual(h.bomb.holder, b);
@@ -47,7 +48,7 @@ test('bomba com um só jogador usa o robô', t => {
   while (!last('boom')) tick(1); tick(3); assert.ok(last('scores'));
 });
 test('jogar de novo tira quem saiu e zera pontos', t => {
-  const { h, tick } = make(t, 3, 1); h.start(); h.remove('p2'); tick(40); h.toLobby();
+  const { h, tick } = make(t, 3, 1); h.start(); h.remove('p2'); tick(60); h.toLobby();
   assert.deepEqual(h.rows().map(p => [p.id, p.total]), [['p0', 0], ['p1', 0]]);
 });
 test('skin inválida vira nenhuma', t => {
@@ -55,11 +56,24 @@ test('skin inválida vira nenhuma', t => {
   assert.deepEqual(h.rows().map(p => p.skin), [3, 0, 0, 0, 0]);
 });
 test('posição: repassa a certa e ignora lixo', t => {
-  const { h, log, tick } = make(t, 2); h.start(); tick(1); const n = h.round.n, pos = () => log.filter(m => m.type === 'pos').length;
-  for (const m of [{ n, d: [1, 'x'] }, { n, d: [1, 2, 3, 4, 5] }, { n: n + 1, d: [1] }, { n }]) h.receive('p0', { type: 'pos', ...m });
+  const { h, log, tick } = make(t, 2); h.start(); while (h.phase !== 'round') tick(1); const n = h.round.n, pos = () => log.filter(m => m.type === 'pos').length;
+  for (const m of [{ n, d: [1, 'x'] }, { n, d: [1, 2, 3, 4, 5, 6] }, { n: n + 1, d: [1] }, { n }]) h.receive('p0', { type: 'pos', ...m });
   assert.equal(pos(), 0); h.receive('p0', { type: 'pos', n, d: [1, 2] }); assert.equal(pos(), 1);
 });
 test('robôs do treino mostram movimento e terminam', t => {
   const { h, log, tick } = make(t, 1, 10); h.add({ id: 'b', name: 'b', avatar: 9, bot: true }); assert.equal(h.rows()[1].avatar, 0);
-  h.start(); tick(300); assert.equal(h.phase, 'end'); assert.ok(log.filter(m => m.type === 'pos' && m.id === 'b').length > 200);
+  h.start(); tick(460); assert.equal(h.phase, 'end'); assert.ok(log.filter(m => m.type === 'pos' && m.id === 'b').length > 200);
+});
+test('tutorial: começa com todos prontos, ou quando o tempo acaba', t => {
+  const { h, last, tick } = make(t, 3); h.start(); assert.equal(h.phase, 'tutorial'); const n = h.round.n;
+  h.receive('p0', { type: 'ready', n }); h.receive('p0', { type: 'ready', n }); h.receive('p1', { type: 'ready', n: n + 1 }); tick(1); assert.equal(h.phase, 'tutorial'); assert.deepEqual(last('ready').ids, ['p0']);
+  h.receive('p1', { type: 'ready', n }); h.remove('p2'); tick(1); assert.equal(h.phase, 'round'); assert.equal(last('go').n, n);
+  while (h.round.n === n) tick(1); assert.equal(h.phase, 'tutorial'); tick(23); assert.equal(h.phase, 'round');
+});
+test('corrida: aviso quando o primeiro chega, quem não termina pontua pelo caminho', t => {
+  const { h, log, last, tick } = make(t, 3); h.setMode('corrida'); assert.equal(h.rounds, 3); h.setMode('x'); assert.equal(h.mode, 'corrida');
+  h.start(); for (const p of ['p0', 'p1', 'p2']) h.receive(p, { type: 'ready', n: 1 }); tick(5); assert.equal(h.round.game, 'corrida');
+  h.receive('p1', { type: 'pos', n: 1, d: [0, 0, 0, 1800, 0] }); h.receive('p1', { type: 'act', n: 1, d: [3, 4] }); assert.equal(last('act').k, 1); h.receive('p1', { type: 'act', n: 1, d: ['a', 4] }); assert.equal(log.filter(m => m.type === 'act').length, 1);
+  h.receive('p0', { type: 'result', n: 1, score: 940, failed: false }); assert.equal(last('hurry').secs, 20); tick(22);
+  const by = Object.fromEntries(last('scores').rows.map(r => [r.id, r.gained])); assert.deepEqual(by, { p0: 100, p1: 70, p2: 0 });
 });

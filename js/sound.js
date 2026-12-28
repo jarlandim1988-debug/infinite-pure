@@ -21,6 +21,7 @@ export const sfx = {
   hit: () => tone(260, 40, 0.4, 'sawtooth', 0.12),
   boom: () => { tone(160, 25, 0.8, 'sawtooth', 0.2); tone(90, 20, 0.9, 'square', 0.15); },
   thud: () => tone(120, 45, 0.1, 'triangle', 0.09),
+  turbo: () => { tone(180, 900, 0.35, 'sawtooth', 0.07); },
   good: () => [523, 659, 784].forEach((f, i) => tone(f, f, 0.12, 'square', 0.07, i * 0.08)),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'square', 0.08, i * 0.12)),
 };

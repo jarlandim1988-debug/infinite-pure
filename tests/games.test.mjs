@@ -3,10 +3,11 @@ import { createGame, W } from '../js/games.js'; import { MODS, DURATION } from '
 const idle = { dx: 0, dy: 0, x: null, y: null, presses: 0 }, dt = 1 / 60;
 const run = (g, input = () => idle) => { let n = 0; while (!g.done && n++ < 2000) g.update(dt, { ...idle, ...input(g) }); return g.result(); };
 const round = (game, o = {}) => ({ game, seed: 7, speed: 1, mods: [], ...o });
+import { track, TRACKS, HALF, WALL } from '../js/track.js'; import { COUNTRIES } from '../js/flags.js'; import { existsSync } from 'node:fs';
 import { simulate } from '../js/bots.js'; import { rng } from '../js/rules.js';
 test('robôs: passam às vezes, falham às vezes, e a gravação cabe no tempo', () => {
   const top = { speed: 1.06 ** 9, mods: MODS };
-  for (const game of ['desvia', 'pega', 'pula', 'equilibra', 'esmaga', 'naoaperta', 'conta', 'acha', 'mira']) {
+  for (const game of ['desvia', 'pega', 'pula', 'equilibra', 'esmaga', 'naoaperta', 'conta', 'acha', 'mira', 'bandeiras']) {
     const wins = l => { let k = 0; for (let seed = 0; seed < 60; seed++) { const r = simulate(round(game, { seed, ...l }), rng(seed + 999)); k += !r.result.failed; assert.ok(r.at <= DURATION[game] + .1, game); assert.ok(r.frames.length < 140 && r.frames.every(f => f.d.every(Number.isFinite))); } return Math.round(k / 60 * 100); };
     const easy = wins({}), hard = wins(top); console.log(game, easy, hard); assert.ok(easy >= 45, game + easy); assert.ok(hard >= 8, game + hard);
   }
@@ -71,4 +72,20 @@ test('Acha o diferente!: acerto soma, erro trava', () => {
 test('Na mosca!: mira boa pontua, sem atirar falha, sempre cabe no tempo', () => {
   assert.ok(run(createGame(round('mira')), g => ({ presses: Math.abs(g.x - W / 2) < 20 ? 1 : 0 })).score > 260);
   const g = createGame(round('mira')); assert.equal(run(g).failed, true); assert.ok(g.t <= DURATION.mira + .05, String(g.t));
+});
+test('Bandeiras!: imagens existem, resposta sempre entre 4 opções diferentes', () => {
+  for (const [c] of COUNTRIES) assert.ok(existsSync(new URL('../vendor/flags/' + c + '.svg', import.meta.url)), c);
+  assert.equal(new Set(COUNTRIES.map(c => c[1])).size, COUNTRIES.length);
+  for (let seed = 0; seed < 60; seed++) { const g = createGame(round('bandeiras', { seed })); const r = run(g, g => { assert.equal(new Set(g.options).size, 4); assert.ok(g.options.includes(g.right)); return { choice: g.options.indexOf(g.right) }; }); assert.ok(r.score > 20 && !r.failed); }
+  assert.equal(run(createGame(round('bandeiras')), g => ({ choice: (g.options.indexOf(g.right) + 1) % 4 })).score, 0);
+});
+test('pistas: não se cruzam e todas as curvas dão para fazer', () => {
+  TRACKS.forEach((_, k) => { const T = track(k); let near = 1e9, tight = 1e9;
+    for (let i = 0; i < T.n; i++) { for (let j = i + 25; j < T.n; j++) if (i + T.n - j > 25) near = Math.min(near, Math.hypot(T.list[i].x - T.list[j].x, T.list[i].z - T.list[j].z)); const a = T.list[i], b = T.list[(i + 4) % T.n], q = Math.acos(Math.min(1, a.fx * b.fx + a.fz * b.fz)); tight = Math.min(tight, 4 / Math.max(q, 1e-6)); }
+    console.log(TRACKS[k].name, { m: T.n, perto: Math.round(near * 10) / 10, raio: Math.round(tight * 10) / 10 }); assert.ok(near > 2 * (HALF + WALL) + 1); assert.ok(tight > 8.5); });
+});
+test('corrida: robôs terminam, parado não, casca faz rodar', () => {
+  for (const track of [0, 1, 2]) for (const speed of [1, 1.03 ** 9]) { const times = []; for (let seed = 0; seed < 8; seed++) { const r = simulate({ game: 'corrida', track, seed, speed, mods: [], slot: seed }, rng(seed)); assert.ok(!r.result.failed && r.result.score > 800, JSON.stringify(r.result)); times.push(Math.round(1000 - r.result.score)); } console.log(track, speed.toFixed(2), times.join(' ')); assert.ok(Math.min(...times) > 35 && Math.max(...times) < 110); }
+  const g = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [] }); g.limit = 40; let n = 0; while (!g.done && n++ < 9999) g.update(dt, idle); assert.equal(g.result().failed, true);
+  const h = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [] }); while (h.t < 3) h.update(dt, idle); h.traps.push({ k: 7, x: h.p.x, z: h.p.z + 3 }); let hit = null; for (let i = 0; i < 120; i++) { h.update(dt, idle); hit ??= h.gone; } assert.equal(hit, 7); assert.equal(h.traps.length, 0);
 });

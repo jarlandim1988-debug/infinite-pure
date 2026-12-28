@@ -1,13 +1,14 @@
 // O anfitrião: sorteia, marca o tempo, soma pontos e avisa todo mundo.
-import { buildMatch, scoreRound, finalRank, cleanName, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS, BUDDIES } from './rules.js';
+import { buildMatch, buildRace, scoreRound, finalRank, cleanName, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS, BUDDIES } from './rules.js';
 import { simulate } from './bots.js';
+import { raceScore } from './games.js';
 
 const GHOST = 'robo-bomba';
 
 export class Host {
   constructor(emit, { rand = Math.random } = {}) {
     this.emit = emit; this.rand = rand;
-    this.players = new Map(); this.rounds = 5; this.phase = 'lobby'; this.timers = new Set();
+    this.players = new Map(); this.rounds = 5; this.mode = 'minigames'; this.phase = 'lobby'; this.timers = new Set();
   }
   after(sec, fn) {
     const t = setTimeout(() => { this.timers.delete(t); fn(); }, sec * 1000);
@@ -34,15 +35,20 @@ export class Host {
     if (this.phase === 'lobby') { this.players.delete(id); return this.lobby(); }
     p.gone = true;
     this.emit({ type: 'left', id });
+    if (this.phase === 'tutorial') return this.checkReady();
     if (this.phase !== 'round') return;
     if (this.bomb?.holder === id) this.passBomb();
     this.checkAllIn();
   }
-  lobby() { this.emit({ type: 'lobby', players: this.rows(), rounds: this.rounds }); }
+  lobby() { this.emit({ type: 'lobby', players: this.rows(), rounds: this.rounds, mode: this.mode }); }
   setRounds(n) {
     if (this.phase !== 'lobby' || !Number.isInteger(n)) return;
     this.rounds = Math.max(1, Math.min(MAX_ROUNDS, n));
     this.lobby();
+  }
+  setMode(mode) {
+    if (this.phase !== 'lobby' || !['minigames', 'corrida'].includes(mode) || mode === this.mode) return;
+    this.mode = mode; this.rounds = mode === 'corrida' ? 3 : 5; this.lobby();
   }
   toLobby() {
     this.clear(); this.phase = 'lobby'; this.bomb = null;
@@ -51,7 +57,7 @@ export class Host {
   }
   start() {
     if (this.phase !== 'lobby' || this.players.size < 2) return;
-    this.plan = buildMatch(Math.floor(this.rand() * 2 ** 31), this.rounds);
+    this.plan = (this.mode === 'corrida' ? buildRace : buildMatch)(Math.floor(this.rand() * 2 ** 31), this.rounds);
     this.index = -1;
     this.next();
   }
@@ -62,41 +68,61 @@ export class Host {
       this.phase = 'end';
       return this.emit({ type: 'end', rows: finalRank(this.rows()) });
     }
-    this.phase = 'round'; this.results = new Map();
+    this.phase = 'tutorial'; this.results = new Map(); this.ready = new Set(this.active.filter(p => p.bot).map(p => p.id)); this.last = new Map(); this.acts = 0; this.hurry = false;
     this.emit({ type: 'round', ...round });
-    const intro = TIMES.roulette + TIMES.order;
+    this.after(TIMES.roulette + TIMES.tutorial, () => this.go());
+  }
+  // Tutorial: começa quando todos apertam Pronto, ou quando o tempo acaba.
+  checkReady() {
+    this.emit({ type: 'ready', n: this.round.n, ids: [...this.ready] });
+    if (this.active.every(p => this.ready.has(p.id))) { this.clear(); this.after(0.5, () => this.go()); }
+  }
+  go() {
+    const round = this.round, intro = TIMES.order;
+    this.clear(); this.phase = 'round'; this.emit({ type: 'go', n: round.n });
     if (round.game === 'batata') return this.after(intro + 0.3, () => this.startBomb());
     this.after(intro + DURATION[round.game] + TIMES.grace, () => this.close());
-    for (const p of this.active) if (p.bot) this.playBot(p, intro);
+    this.active.forEach((p, slot) => { if (p.bot) this.playBot(p, intro, slot); });
   }
   // O robô joga de verdade, em segredo, e depois a gente mostra a gravação no tempo certo.
-  playBot(p, intro) {
-    const { frames, result, at } = simulate(this.round, this.rand), n = this.round.n;
-    for (const f of frames) this.after(intro + f.t, () => this.emit({ type: 'pos', id: p.id, n, d: f.d }));
+  playBot(p, intro, slot) {
+    const { frames, result, at } = simulate({ ...this.round, slot }, this.rand), n = this.round.n;
+    for (const f of frames) this.after(intro + f.t, () => this.receive(p.id, f.act ? { type: 'act', n, d: f.act } : { type: 'pos', n, d: f.d }));
     this.after(intro + at + 0.05, () => this.receive(p.id, { type: 'result', n, ...result }));
   }
   receive(id, m) {
     const p = this.players.get(id);
-    if (!p || p.gone || this.phase !== 'round' || !m) return;
+    if (!p || p.gone || !m) return;
+    if (this.phase === 'tutorial' && m.type === 'ready' && m.n === this.round.n && !this.ready.has(id)) { this.ready.add(id); return this.checkReady(); }
+    if (this.phase !== 'round') return;
     if (m.type === 'pass' && this.bomb && this.bomb.holder === id && this.bomb.seq === m.seq) return this.passBomb();
     if (m.type === 'pos') {
-      if (m.n === this.round.n && Array.isArray(m.d) && m.d.length <= 4 && m.d.every(Number.isFinite)) this.emit({ type: 'pos', id, n: m.n, d: m.d });
+      if (m.n === this.round.n && Array.isArray(m.d) && m.d.length <= 5 && m.d.every(Number.isFinite)) { this.last.set(id, m.d); this.emit({ type: 'pos', id, n: m.n, d: m.d }); }
+      return;
+    }
+    if (m.type === 'act') { // casca de banana na pista: [x, z] coloca, [número] tira
+      if (this.round.game === 'corrida' && m.n === this.round.n && Array.isArray(m.d) && (m.d.length === 1 || m.d.length === 2) && m.d.every(Number.isFinite)) this.emit({ type: 'act', id, n: m.n, k: m.d.length === 2 ? ++this.acts : 0, d: m.d });
       return;
     }
     if (m.type !== 'result' || this.round.game === 'batata' || m.n !== this.round.n) return;
     if (this.results.has(id) || typeof m.failed !== 'boolean' || !Number.isFinite(m.score)) return;
     this.results.set(id, { score: m.score, failed: m.failed });
     this.emit({ type: 'status', id, failed: m.failed });
+    if (this.round.game === 'corrida' && !this.hurry && m.score > 500) { // o primeiro chegou: os outros têm pouco tempo
+      this.hurry = true; this.emit({ type: 'hurry', n: m.n, secs: TIMES.hurry }); this.after(TIMES.hurry + 1.5, () => this.close());
+    }
     this.checkAllIn();
   }
   checkAllIn() {
     if (this.round.game === 'batata' || this.closing) return;
-    if (!this.active.every(p => this.results.has(p.id))) return;
+    const wait = this.round.game === 'corrida' ? this.active.filter(p => !p.bot) : this.active; // não espera robô acabar a corrida
+    if (!wait.every(p => this.results.has(p.id))) return;
     this.closing = true;
-    this.after(0.9, () => this.close());
+    this.after(this.round.game === 'corrida' ? 2.5 : 0.9, () => this.close());
   }
   close() {
     this.closing = false; this.clear(); this.phase = 'scores'; this.bomb = null;
+    if (this.round.game === 'corrida') for (const p of this.active) if (!this.results.has(p.id)) this.results.set(p.id, raceScore((this.last.get(p.id)?.[3] ?? 0) / 1000));
     const got = scoreRound(this.active.map(p => ({ id: p.id, ...(this.results.get(p.id) ?? { score: 0, failed: true }) })));
     const rows = this.rows().map(row => {
       const p = this.players.get(row.id), g = got.get(row.id);

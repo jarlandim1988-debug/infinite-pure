@@ -1,8 +1,8 @@
 // Regras puras: sorteio, dificuldade e pontuação. Nada aqui toca na tela.
-export const GAMES = ['desvia', 'batata', 'naoaperta', 'pega', 'esmaga', 'pula', 'equilibra', 'conta', 'acha', 'mira'];
+export const GAMES = ['desvia', 'batata', 'naoaperta', 'pega', 'esmaga', 'pula', 'equilibra', 'conta', 'acha', 'mira', 'bandeiras'];
 export const MODS = ['invertido', 'girando', 'gelo', 'gigante'];
-export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmaga: 6, pula: 12, equilibra: 12, conta: 11, acha: 10, mira: 12 };
-export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5 };
+export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmaga: 6, pula: 12, equilibra: 12, conta: 11, acha: 10, mira: 12, bandeiras: 14, corrida: 150 };
+export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5, tutorial: 20, hurry: 20 };
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;
 export const SKINS = 19;
@@ -45,6 +45,13 @@ export function buildMatch(seed, rounds) {
     speed: 1.06 ** i,
     mods: mods.slice(0, Math.min(MODS.length, Math.floor(i / 2))),
   }));
+}
+
+// Modo Corrida: cada rodada é uma pista, sem repetir seguida.
+export function buildRace(seed, rounds) {
+  const rand = rng(seed), list = [];
+  while (list.length < rounds) { let bag = shuffle([0, 1, 2], rand); if (bag[0] === list.at(-1)) bag = [...bag.slice(1), bag[0]]; list.push(...bag); }
+  return list.slice(0, rounds).map((track, i) => ({ n: i + 1, total: rounds, game: 'corrida', track, seed: Math.floor(rand() * 2 ** 31), speed: 1.03 ** i, mods: [] }));
 }
 
 // results: [{id, score, failed}] -> Map id -> {gained, place}

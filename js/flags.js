@@ -1,0 +1,6 @@
+// Países do minigame Bandeiras!, dos mais fáceis aos mais difíceis. As imagens ficam em vendor/flags.
+export const COUNTRIES = [
+  ['br', 'Brasil'], ['ar', 'Argentina'], ['us', 'Estados Unidos'], ['jp', 'Japão'], ['fr', 'França'], ['it', 'Itália'], ['de', 'Alemanha'], ['pt', 'Portugal'], ['es', 'Espanha'], ['gb', 'Reino Unido'], ['ca', 'Canadá'], ['cn', 'China'], ['mx', 'México'], ['kr', 'Coreia do Sul'], ['uy', 'Uruguai'], ['cl', 'Chile'],
+  ['co', 'Colômbia'], ['pe', 'Peru'], ['py', 'Paraguai'], ['bo', 'Bolívia'], ['ch', 'Suíça'], ['se', 'Suécia'], ['gr', 'Grécia'], ['tr', 'Turquia'], ['in', 'Índia'], ['za', 'África do Sul'], ['jm', 'Jamaica'], ['cu', 'Cuba'], ['be', 'Bélgica'], ['nl', 'Holanda'], ['il', 'Israel'], ['ru', 'Rússia'], ['ma', 'Marrocos'], ['eg', 'Egito'], ['ng', 'Nigéria'], ['au', 'Austrália'],
+  ['ie', 'Irlanda'], ['no', 'Noruega'], ['fi', 'Finlândia'], ['dk', 'Dinamarca'], ['pl', 'Polônia'], ['ua', 'Ucrânia'], ['at', 'Áustria'], ['hr', 'Croácia'], ['ao', 'Angola'], ['mz', 'Moçambique'], ['gh', 'Gana'], ['sn', 'Senegal'], ['cm', 'Camarões'], ['vn', 'Vietnã'], ['th', 'Tailândia'], ['sa', 'Arábia Saudita'], ['pa', 'Panamá'], ['cr', 'Costa Rica'], ['ke', 'Quênia'], ['np', 'Nepal'], ['ph', 'Filipinas'], ['nz', 'Nova Zelândia'], ['ec', 'Equador'], ['ve', 'Venezuela'],
+];

@@ -4,6 +4,7 @@ import { Hero, HEROES } from './heroes.js';
 import { prop, island, log, fence } from './props.js';
 import { actor, label, isCalm } from './stage.js';
 import { FIELD } from './games.js';
+import { race } from './race.js';
 
 export const INFO = {
   desvia: { name: 'Desvia!', hint: 'Corra e fuja das sombras: vai cair coisa do céu', bg: '#38b6ff', sky: '#a5e3ff' },
@@ -16,8 +17,28 @@ export const INFO = {
   conta: { name: 'Conta aí!', hint: 'Conte só os personagens pedidos', bg: '#a6dc2e', sky: '#e6f9a0' },
   acha: { name: 'Acha o diferente!', hint: 'Toque em quem não combina com os outros', bg: '#ff93cb', sky: '#ffd6ec' },
   mira: { name: 'Na mosca!', hint: 'Aperte quando o alvo estiver no meio', bg: '#7f9bff', sky: '#cdd9ff' },
+  bandeiras: { name: 'Bandeiras!', hint: 'De que país é essa bandeira?', bg: '#1fb3a6', sky: '#c9fff2' },
+  corrida: { name: 'Corrida!', hint: 'Três voltas: chegue na frente', bg: '#4db8ff', sky: '#d8f3ff' },
 };
-const ALL = Object.keys(INFO);
+export const ROULETTE = Object.keys(INFO).filter(g => g !== 'corrida');
+const ALL = ROULETTE;
+// Tela de tutorial: objetivo, dica e comandos no PC e no celular.
+const MOVE = { pc: [['← ↑ ↓ →', 'mexer'], ['Mouse', 'ir até o cursor']], cel: [['Arraste o dedo', 'ir até ele']] }, PRESS = (o, cel = 'Toque na tela') => ({ pc: [['Espaço', o], ['Clique', o]], cel: [[cel, o]] });
+export const GUIDE = {
+  desvia: { goal: 'Sobreviva até o tempo acabar.', tip: 'As sombras mostram onde vai cair. Quem é acertado sai e fica com 0.', ...MOVE },
+  batata: { goal: 'Não esteja com a bomba quando ela explodir.', tip: 'Quando a bomba cair em você, aperte várias vezes para passar. Ninguém sabe a hora da explosão!', ...PRESS('passar a bomba', 'Toque rápido') },
+  naoaperta: { goal: 'Seja o mais rápido a apertar quando aparecer JÁ! no botão verde.', tip: 'O jogo mente! Ignore as outras cores e frases. Apertou cedo, perdeu.', ...PRESS('apertar o botão') },
+  pega: { goal: 'Pegue mais moedas que os outros.', tip: 'Moeda vale +1 e caveira vale -2. Terminar com 0 ou menos é derrota.', ...MOVE },
+  esmaga: { goal: 'Dê o máximo de marteladas na melancia.', tip: 'Passe do mínimo que aparece na tela, senão não vale.', ...PRESS('martelar', 'Toque sem parar') },
+  pula: { goal: 'Chegue ao fim sem tropeçar.', tip: 'Pule quando o tronco ou a cerca estiver bem perto. Um tropeço e acabou.', ...PRESS('pular') },
+  equilibra: { goal: 'Não deixe a pilha de pratos cair.', tip: 'A pilha tomba para um lado? Empurre para o outro. As setas na tela ajudam.', pc: [['← →', 'equilibrar'], ['Mouse', 'lado da tela']], cel: [['Segure à esquerda ou à direita', 'equilibrar']] },
+  conta: { goal: 'Descubra quantos personagens pedidos estão na arena.', tip: 'Eles não param quietos e somem logo. Quem acerta mais rápido ganha mais.', pc: [['1 2 3 4', 'escolher'], ['Clique', 'na resposta']], cel: [['Toque', 'na resposta']] },
+  acha: { goal: 'Ache o personagem diferente o máximo de vezes.', tip: 'Pode ser outro personagem, alguém de costas ou com chapéu. Errar trava você um instante.', pc: [['Clique', 'no diferente'], ['← ↑ ↓ → e Espaço', 'escolher']], cel: [['Toque', 'no diferente']] },
+  mira: { goal: 'Jogue 3 tomates bem no meio do alvo.', tip: 'Aperte quando o alvo passar na linha tracejada. Precisa de 100 pontos no total.', ...PRESS('jogar o tomate') },
+  bandeiras: { goal: 'Acerte de que país é cada bandeira, o máximo que conseguir.', tip: 'Precisa de 3 acertos. Errar faz você perder tempo.', pc: [['1 2 3 4', 'escolher'], ['Clique', 'na resposta']], cel: [['Toque', 'na resposta']] },
+  corrida: { goal: 'Complete 3 voltas e chegue na frente.', tip: 'O kart acelera sozinho. Passe nas setas azuis para ganhar turbo e pegue caixas: turbo ou casca de banana.', pc: [['← →', 'virar'], ['↓', 'frear'], ['Espaço', 'usar o item']], cel: [['Segure à esquerda ou à direita', 'virar'], ['Botão do item', 'usar']] },
+};
+export const MOD_TIP = { invertido: 'esquerda vira direita', girando: 'a câmera não para', gelo: 'você escorrega', gigante: 'tudo maior' };
 export const MOD_INFO = {
   invertido: { name: 'Controles invertidos', games: ['desvia', 'pega', 'equilibra'] },
   girando: { name: 'Câmera maluca', games: ALL },
@@ -235,6 +256,25 @@ const ARENAS = {
       const me = g.holder === c.me.id; c.hud(g.boom != null ? 'BUUUM!' : me ? (g.taps >= g.need ? 'PASSOU!' : `APERTA ${g.need - g.taps}x`) : '', '', me && g.boom == null ? '#ffd21f' : '#ffffff', me && g.boom == null);
     } };
   },
+};
+ARENAS.corrida = race;
+const flags = new Map();
+export function flagImage(code) { if (!flags.has(code)) { const i = new Image(); i.src = `vendor/flags/${code}.svg`; flags.set(code, i); } return flags.get(code); }
+ARENAS.bandeiras = (st, c) => {
+  const acts = c.players.map((p, i) => { const h = actor(p, c.me.id, .7), k = i % 2 ? 1 : -1; h.root.position.set(k * (3.3 + Math.floor(i / 2) * 1.35), 0, .8 - Math.floor(i / 2) * .5); h.root.rotation.y = -k * .45; st.set.add(h.root); h.n = 0; h.at = -9; return h; });
+  st.set.add(island(Math.max(10, c.players.length * 1.4 + 5), 6.5, '#8be0b0', '#79d3a0')); const clouds = sky(st, [['arvore', -5.6, -2.8, 1.2, -.2], ['arvore', 5.7, -2.8, 1.3, -.2]]);
+  const pole = own(new T.Mesh(new T.CylinderGeometry(.09, .11, 6.4, 16), new T.MeshStandardMaterial({ color: '#e9ecf5', roughness: .3 }))); pole.position.set(-2.35, 3.2, -1); pole.castShadow = true; const knob = own(new T.Mesh(new T.SphereGeometry(.2, 16, 12), new T.MeshStandardMaterial({ color: '#ffc21a', roughness: .3 }))); knob.position.set(-2.35, 6.5, -1);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 384; const x = cv.getContext('2d'), map = new T.CanvasTexture(cv); map.colorSpace = T.SRGBColorSpace;
+  const cloth = own(new T.Mesh(new T.PlaneGeometry(4.6, 3.45, 24, 8), new T.MeshBasicMaterial({ map, side: T.DoubleSide, toneMapped: false }))), pos = cloth.geometry.attributes.position, base = Float32Array.from(pos.array); cloth.position.set(.02, 4.55, -1); st.set.add(pole, knob, cloth);
+  st.look([0, 3, 0], [0, .12, 1], 7.4, 7.6); let shown = null;
+  return { update(g, dt) {
+    clouds(st.t); const img = flagImage(g.q.code); flagImage(g.codes[(g.codes.indexOf(g.q.code) + 1) % g.codes.length]); // já busca a próxima
+    if (shown !== g.q.code && img.complete && img.naturalWidth) { shown = g.q.code; x.clearRect(0, 0, 512, 384); x.drawImage(img, 0, 0, 512, 384); x.strokeStyle = '#1c123055'; x.lineWidth = 4; x.strokeRect(2, 2, 508, 380); map.needsUpdate = true; }
+    cloth.visible = shown === g.q.code;
+    for (let i = 0; i < pos.count; i++) { const u = (base[i * 3] + 2.3) / 4.6; pos.setZ(i, Math.sin(u * 7 - st.t * (isCalm() ? 1 : 5)) * .16 * u); pos.setY(i, base[i * 3 + 1] - u * u * .12); } pos.needsUpdate = true;
+    for (const h of acts) { const n = data(c, h, g)?.[0] ?? 0; if (n > h.n) { h.n = n; h.at = st.t; st.burst(h.root.position.x, 2, h.root.position.z, ['#2fe04f', '#ffffff', '#ffd21f'], 10); } h.pose(dt, st.t - h.at < .7 ? 'win' : h.p.id === c.me.id && g.stun > .4 ? 'ko' : 'idle'); }
+    c.hud(String(g.found), g.found < g.need ? `mínimo ${g.need}` : 'continua!', g.found >= g.need ? '#2fe04f' : '#ffffff'); c.choices(g);
+  } };
 };
 export function openArena(st, ctx) { st.clear(); st.sway = ctx.round.mods.includes('girando'); return ARENAS[ctx.round.game](st, ctx); }
 

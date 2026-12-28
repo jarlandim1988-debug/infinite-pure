@@ -6,7 +6,7 @@ test('partidas: sem repetição seguida, mesma semente dá o mesmo jogo', () => 
     assert.equal(m.length, 10);
     m.forEach((r, i) => i && assert.notEqual(r.game, m[i - 1].game));
     assert.deepEqual(m, buildMatch(s, 10));
-    assert.equal(new Set(m.map(r => r.game)).size, GAMES.length);
+    assert.equal(new Set(m.map(r => r.game)).size, 10);
   }
 });
 test('dificuldade: +6% por rodada e um caos novo a cada 2', () => {

@@ -236,6 +236,7 @@ export class Hero {
     this.t += dt; const t = this.t, S = Math.sin, a = { lx: 0, rx: 0, la: [0, 0, -.12], ra: [0, 0, .12], bx: 0, bz: 0, by: 0, y: 0, sq: 1, hx: 0, hy: 0, spinX: 0, spinY: 0 };
     if (mode === 'idle') { const f = [5, 3, 2.5, 4, 2][this.kind]; a.sq = 1 + S(t * f) * .025; a.bz = S(t * f / 2) * .04; a.la = [S(t * f) * .08, 0, -.15]; a.ra = [-S(t * f) * .08, 0, .15]; a.hy = S(t * .9) * .25; if (this.kind === 1) { a.la = [-1.25, 0, .25]; a.ra = [-1.25 + S(t * 6) * .12, 0, -.25]; } }
     if (mode === 'run') { const w = S(t * 15 * speed); a.lx = w * .95; a.rx = -w * .95; a.la = [-w * 1.1, 0, -.2]; a.ra = [w * 1.1, 0, .2]; a.bx = .16; a.y = Math.abs(S(t * 15 * speed)) * .1; if (this.kind === 4) a.bz = w * .16; }
+    if (mode === 'drive') { a.lx = a.rx = -1.45; a.la = [-1.15 - k * .25, 0, .28]; a.ra = [-1.15 + k * .25, 0, -.28]; a.bz = -k * .16; a.y = -.12; a.hy = -k * .4; }
     if (mode === 'jump') { a.lx = -.7; a.rx = .4; a.la = [-.3, 0, -2.2]; a.ra = [-.3, 0, 2.2]; a.sq = 1.06; }
     if (mode === 'hold') { a.la = [-2.75, 0, .15]; a.ra = [-2.75, 0, -.15]; a.bz = S(t * 28) * .05; a.lx = S(t * 22) * .3; a.rx = -a.lx; }
     if (mode === 'pound') { const h = Math.max(0, 1 - k * 8); a.la = [-2.6 + h * 2, 0, .3]; a.ra = [-2.6 + h * 2, 0, -.3]; a.bx = h * .5; a.sq = 1 - h * .1; }

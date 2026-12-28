@@ -20,7 +20,7 @@ export class Stage {
     this.canvas = document.createElement('canvas'); this.canvas.setAttribute('aria-hidden', 'true');
     this.r = make(this.canvas, { powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(34, 1, 0.5, 120); this.ray = new T.Raycaster();
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(34, 1, 0.5, 320); this.ray = new T.Raycaster();
     this.sun = lights(this.scene, this.r, 1024); this.dpr = Math.min(1.75, devicePixelRatio || 1); this.slow = 0; this.level = 0;
     this.set = new T.Group(); this.scene.add(this.set); this.view = { at: [0, 0, 0], dir: [0, 1, 1], w: 8, h: 6 };
     const n = 180; this.bits = Array.from({ length: n }, () => ({ life: 0, p: new T.Vector3(), v: new T.Vector3(), s: 1, r: 0 })); this.next = 0;
@@ -32,12 +32,14 @@ export class Stage {
   clear() {
     // Solta só o que foi criado para esta cena; personagens e objetos ficam guardados para reuso.
     this.set.traverse(o => { if (o.userData.own) { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); } });
-    this.set.clear(); this.shake = 0; this.t = 0; this.sway = false; for (const b of this.bits) b.life = 0;
+    this.set.clear(); this.shake = 0; this.t = 0; this.sway = false; this.chase = null; for (const b of this.bits) b.life = 0;
   }
   look(at, dir, w, h) { this.view = { at, dir, w, h }; }
   place() {
     const p = this.canvas.parentNode, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return false;
-    const key = w + 'x' + h + '@' + this.dpr; if (key !== this.size) { this.size = key; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+    const key = w + 'x' + h + '@' + this.dpr; const fov = this.chase ? 54 : 34; if (key !== this.size || fov !== this.cam.fov) { this.size = key; this.cam.fov = fov; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+    if (this.chase) { const [from, to] = this.chase; this.cam.up.set(0, 1, 0); this.cam.position.copy(from); this.cam.lookAt(to); this.sun.position.set(to.x - 6, 14, to.z + 9); this.sun.target.position.copy(to); this.cam.updateMatrixWorld(); return true; }
+    this.sun.position.set(-6, 14, 9); this.sun.target.position.set(0, 0, 0);
     const v = this.view, wide = this.sway && !isCalm() ? 1.28 : 1, tan = Math.tan(this.cam.fov * Math.PI / 360), dist = Math.max(v.h / 2 / tan, v.w * wide / 2 / (tan * this.cam.aspect)) + 1.5;
     const d = new T.Vector3(...v.dir).normalize(); if (this.sway) d.applyAxisAngle(new T.Vector3(0, 1, 0), Math.sin(this.t * 0.9) * (isCalm() ? 0.08 : 0.7));
     this.cam.up.set(this.sway && !isCalm() ? Math.sin(this.t * 1.4) * 0.16 : 0, 1, 0);

@@ -32,17 +32,31 @@ const PILOTS = {
   acha(g, r, m) { if (g.t < (m.next ??= 0.9 + r())) return {}; m.next = g.t + 0.9 + r() * 1.3; return { choice: r() < 0.88 ? g.board.odd : Math.floor(r() * 16) }; },
   mira(g, r, m) { m.err ??= r() * 95; if (g.left > 2.6 || Math.abs(g.x - W / 2) > m.err) return {}; m.err = null; return { presses: 1 }; },
 };
+Object.assign(PILOTS, {
+  bandeiras(g, r, m) { if (g.stun > 0 || g.t < (m.next ??= 1.4 + r())) return {}; m.next = g.t + 1.7 + r() * 1.5; return { choice: r() < 0.82 ? g.options.indexOf(g.right) : Math.floor(r() * 4) }; },
+  corrida(g, r, m) {
+    if (!m.max) { m.max = g.max *= 0.86 + r() * 0.12; m.lane = (r() - 0.5) * 3.4; }
+    const look = 7 + g.p.v * 0.28, q = g.T.spot(g.i + look, m.lane + Math.sin(g.t * 0.5 + m.lane) * 0.8), a = Math.atan2(q.x - g.p.x, q.z - g.p.z) - g.p.h, e = Math.atan2(Math.sin(a), Math.cos(a));
+    if (g.item && !m.hold) m.hold = g.t + 0.6 + r() * 4;
+    const use = m.hold && g.t > m.hold; if (use) m.hold = 0;
+    return { dx: Math.max(-1, Math.min(1, -e * 3)), item: use };
+  },
+});
 const NONE = { dx: 0, dy: 0, x: null, y: null, presses: 0 };
+
+// Controle automático para a demonstração do tutorial.
+export function autopilot(round, rand = Math.random) { const m = { sign: 1 }; return g => ({ ...NONE, ...PILOTS[round.game]?.(g, rand, m) }); }
 
 // Joga a rodada inteira de uma vez e devolve a gravação.
 export function simulate(round, rand = Math.random) {
   const g = createGame(round), m = { sign: round.mods.includes('invertido') ? -1 : 1 }, frames = [], dt = 1 / 60;
   if (g.p) { g.p.x = 200 + rand() * 600; g.p.y = 180 + rand() * 400; }
   let last = '', next = 0;
-  while (!g.done && g.t < 20) {
+  while (!g.done && g.t < 160) {
     let i = PILOTS[round.game](g, rand, m);
     if (m.sign < 0 && i.x != null) i = { ...i, x: FIELD.w - i.x, y: FIELD.h - i.y };
     g.update(dt, { ...NONE, ...i });
+    if (g.drop) frames.push({ t: g.t, act: g.drop });
     if (g.t >= next || g.done) { next = g.t + 0.1; const d = g.snap(); if (String(d) !== last) { last = String(d); frames.push({ t: g.t, d }); } }
   }
   return { frames, result: g.result(), at: g.t };

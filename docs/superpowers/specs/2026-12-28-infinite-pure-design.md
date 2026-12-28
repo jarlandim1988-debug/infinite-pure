@@ -88,3 +88,9 @@ Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de v
 - O personagem pode repetir na sala; cada jogador tem uma cor só sua.
 - Os robôs jogam de verdade (`js/bots.js`).
 - 19 missões e 19 skins. Aparelho lento baixa a nitidez e as sombras sozinho.
+
+## Versão 4: tutorial, corrida e bandeiras
+- Pedido: tela antes da partida com comandos e objetivos, um modo de corrida e um minigame de adivinhar bandeiras.
+- Tutorial antes de cada rodada (`GUIDE` em `js/arenas.js`): objetivo, dica, comandos de PC e celular e demonstração ao vivo. Começa quando todos apertam Pronto, ou em 20 s.
+- Modo Corrida: o anfitrião escolhe na sala. Três pistas (`js/track.js`, `js/race.js`), 3 voltas, kart que acelera sozinho, turbo e casca de banana. Quando o primeiro chega, os outros têm 20 s; quem não termina pontua pelo caminho andado.
+- Bandeiras!: 60 países (`js/flags.js`); os mais difíceis aparecem nas rodadas finais. Imagens de flag-icons (MIT) em `vendor/flags`.

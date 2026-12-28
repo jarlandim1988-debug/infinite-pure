@@ -4,7 +4,9 @@ import { createGame } from './games.js';
 import { cleanCode, cleanName, DURATION, TIMES } from './rules.js';
 import { HEROES, COLORS } from './heroes.js';
 import { Stage, portrait } from './stage.js';
-import { INFO, MOD_INFO, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
+import { INFO, MOD_INFO, MOD_TIP, GUIDE, ROULETTE, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
+import { autopilot } from './bots.js';
+import { TRACKS } from './track.js';
 import { MISSIONS, loadStats, progress, isDone, hasSkin, afterRound, afterMatch } from './missions.js';
 import { sfx, toggleMute, isMuted } from './sound.js';
 
@@ -30,7 +32,7 @@ let before = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, Math.max(0, now - before) / 1000); before = now;
-  if (play) frame(now, dt); else if (idle) { idle(dt); stage.render(dt); }
+  if (play) { if (stage) frame(now, dt); } else if (idle) { idle(dt); stage.render(dt); }
 }
 requestAnimationFrame(loop);
 
@@ -39,7 +41,7 @@ const paint = (color, light) => { document.body.style.background = light ? `radi
 function show(id) {
   for (const x of document.querySelectorAll('.screen')) x.hidden = x.id !== id;
   document.body.classList.toggle('playing', id === 'play');
-  if (id !== 'play') paint({ board: '#7a4dff', lobby: '#38b6ff', missions: '#19cfd6' }[id] ?? '');
+  if (id !== 'play' && id !== 'tutorial') paint({ board: '#7a4dff', lobby: '#38b6ff', missions: '#19cfd6' }[id] ?? '');
   if (id !== 'play') idle = null;
   if (id === 'home') showHero();
   scrollTo(0, 0);
@@ -132,15 +134,19 @@ function hostGone() {
 function handle(m) {
   switch (m.type) {
     case 'welcome': s.me = m.id; return;
-    case 'lobby': s.players = m.players; s.rounds = m.rounds; s.rows = null; stopPlay(); return drawLobby();
+    case 'lobby': s.players = m.players; s.rounds = m.rounds; s.mode = m.mode; s.rows = null; stopPlay(); return drawLobby();
     case 'round': lastMods = m.mods.filter(k => MOD_INFO[k].games.includes(m.game)); return startRound(m);
     case 'bomb': if (play?.round.n === m.n && play.game.bomb) { play.game.bomb(m); if (m.holder === s.me) sfx.order(); else sfx.tick(); } return;
     case 'boom': if (play?.round.n === m.n && play.game.explode) { play.game.explode(m.holder); sfx.boom(); navigator.vibrate?.(200); } return;
+    case 'ready': if (play?.round.n === m.n) { play.ready = m.ids; drawReady(); } return;
+    case 'go': if (play?.round.n === m.n) play.goAt = performance.now(); return;
+    case 'act': if (play?.round.n === m.n && play.game.traps) { const g = play.game; if (m.d.length === 2) g.traps.push({ k: m.k, x: m.d[0], z: m.d[1], mine: m.id === s.me, at: g.t }); else g.traps = g.traps.filter(q => q.k !== m.d[0]); } return;
+    case 'hurry': if (play?.round.n === m.n && play.game.traps) play.game.limit = Math.min(play.game.limit, play.game.t + m.secs); return;
     case 'pos': if (play?.round.n === m.n && m.id !== s.me) { play.peers[m.id] = m.d; tally(m.id, m.d); } return;
     case 'status': if (play) { play.status[m.id] = m.failed ? 'Fora' : 'Pronto'; drawStrip(); } return;
     case 'left': s.players = s.players.map(p => p.id === m.id ? { ...p, gone: true } : p); if (play) { play.ctx.players = play.ctx.players.map(p => p.id === m.id ? { ...p, gone: true } : p); drawStrip(); } return;
-    case 'scores': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterRound(stats, m.game, me, lastMods)); return drawBoard(m.rows, INFO[m.game].name, `Rodada ${m.n} de ${m.total}`, false, m.game);
-    case 'end': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterMatch(stats, { rounds: s.rounds, won: me.place === 1, humans: m.rows.filter(r => !r.bot && !r.gone).length })); return drawEnd(m.rows);
+    case 'scores': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterRound(stats, m.game, me, lastMods)); return drawBoard(m.rows, m.game === 'corrida' ? 'Resultado da corrida' : INFO[m.game].name, `${m.game === 'corrida' ? 'Corrida' : 'Rodada'} ${m.n} de ${m.total}`, false, m.game);
+    case 'end': s.rows = m.rows; stopPlay(); earn(m.rows, me => afterMatch(stats, { rounds: s.mode === 'corrida' ? 0 : s.rounds, won: me.place === 1, humans: m.rows.filter(r => !r.bot && !r.gone).length })); return drawEnd(m.rows);
     case 'bye': return hostGone();
   }
 }
@@ -154,11 +160,14 @@ function drawLobby() {
   $('lobbyTitle').textContent = s.practice ? 'Treino com robôs' : `Jogadores: ${s.players.length} de 8`;
   $('players').replaceChildren(...s.players.map(p => { const li = el('li'); li.style.setProperty('--cor', COLORS[p.color]); li.append(face(p.avatar, 'feliz', p.skin), el('span', p.id === s.me ? `${p.name} (você)` : p.name)); return li; }));
   [...$('rounds').children].forEach((b, i) => { b.setAttribute('aria-pressed', i + 1 === s.rounds); b.disabled = !isHost; });
+  $('roundsTitle').textContent = s.mode === 'corrida' ? 'Quantas corridas?' : 'Quantos minigames?';
+  for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === s.mode); b.disabled = !isHost; }
   $('start').hidden = !isHost; $('start').disabled = others < 1;
   $('lobbyNote').textContent = !isHost ? 'Esperando quem criou a sala começar.' : others < 1 ? 'Mande o código para pelo menos um amigo.' : '';
   $('lobbyNote').hidden = !$('lobbyNote').textContent;
   show('lobby');
 }
+for (const b of $('modes').children) b.onclick = () => s?.host?.setMode(b.dataset.mode);
 $('start').onclick = () => { $('start').blur(); s?.host?.start(); };
 $('copy').onclick = async () => {
   const url = location.href.split('#')[0] + '#' + s.code;
@@ -168,54 +177,56 @@ $('copy').onclick = async () => {
 
 // ---------- rodada ----------
 const keys = new Set(), pointer = { x: null, y: null };
-let presses = 0, confirm = 0, navX = 0, navY = 0, tap = null, choice = null;
+let presses = 0, confirm = 0, navX = 0, navY = 0, tap = null, choice = null, held = false, useItem = false;
 function startRound(round) {
   stopPlay();
   round = { ...round, mods: round.mods.filter(m => MOD_INFO[m].games.includes(round.game)) };
   const info = INFO[round.game], players = s.players.filter(p => !p.gone), slot = players.findIndex(p => p.id === s.me), me = players[slot] ?? { id: s.me, name: '', avatar, skin, color: 0 };
-  idle = null; stage.mount($('stage'));
-  play = { round, game: createGame({ ...round, me: s.me, slot: Math.max(0, slot), slots: players.length }), status: {}, peers: {}, t0: performance.now(), phase: 'roleta', acc: 0, sent: false, sentAt: 0, said: '' };
-  play.ctx = { round, me, players: players.length ? players : [me], peers: play.peers, hud, choices, sfx };
-  play.arena = openArena(stage, play.ctx);
+  idle = null;
+  play = { round, game: createGame({ ...round, me: s.me, slot: Math.max(0, slot), slots: players.length }), status: {}, peers: {}, t0: performance.now(), goAt: 0, ready: [], phase: 'roleta', acc: 0, sent: false, sentAt: 0, said: '' };
+  play.ctx = { round, me, players: players.length ? players : [me], peers: play.peers, hud, choices, item, map: $('map'), sfx };
   pointer.x = pointer.y = null; clearInput();
-  $('roundNo').textContent = `Rodada ${round.n} de ${round.total}`; $('gameName').textContent = '';
-  $('time').firstChild.style.transform = 'scaleX(1)'; $('time').style.visibility = round.game === 'batata' ? 'hidden' : '';
+  $('roundNo').textContent = `${round.game === 'corrida' ? 'Corrida' : 'Rodada'} ${round.n} de ${round.total}`; $('gameName').textContent = '';
+  $('time').firstChild.style.transform = 'scaleX(1)'; $('time').style.visibility = ['batata', 'corrida'].includes(round.game) ? 'hidden' : '';
+  $('map').hidden = round.game !== 'corrida';
   $('stage').classList.add('spin'); paint(info.bg, info.sky);
   show('play'); drawStrip();
 }
-function stopPlay() { play = null; $('overlay').className = ''; $('overlay').replaceChildren(); hud(''); choices(null); $('stage').classList.remove('spin'); }
+function stopPlay() { play = null; $('overlay').className = ''; $('overlay').replaceChildren(); hud(''); choices(null); item(null); $('stage').classList.remove('spin'); }
 function overlay(cls, ...nodes) { const o = $('overlay'); o.className = cls; o.replaceChildren(...nodes); }
 
 // Texto grande por cima da arena
 let hudKey = '';
 function hud(main, sub = '', color = '#ffffff', pulse = false) {
-  if (play && play.phase !== 'jogo') main = sub = '';
+  if (main && play && play.phase !== 'jogo') return;
   const key = [main, sub, color, pulse].join('|'); if (key === hudKey) return; hudKey = key;
   const h = $('hud'); h.className = pulse ? 'pulse' : ''; h.style.color = color;
   h.replaceChildren(...(main ? [el('b', main, main.length > 9 ? 'long' : '')] : []), ...(sub ? [el('span', sub)] : []));
 }
 let choiceKey = '';
 function choices(g) {
-  const on = g && play?.phase === 'jogo', key = on ? [g.options, g.done, g.pick, g.late].join('|') : ''; if (key === choiceKey) return; choiceKey = key;
-  $('choices').replaceChildren(...(on ? g.options.map((n, i) => { const b = el('button', n, g.done && n === g.right ? 'right' : g.done && i === g.pick ? 'wrong' : ''); b.type = 'button'; b.disabled = g.done; b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); choice = i; }; b.onclick = () => { choice = i; }; return b; }) : []));
+  const on = g && play?.phase === 'jogo', over = on && (g.done || g.stun > 0), key = on ? [g.options, over, g.pick, g.late].join('|') : ''; if (key === choiceKey) return; choiceKey = key;
+  $('choices').className = on && typeof g.options[0] === 'string' ? 'names' : '';
+  $('choices').replaceChildren(...(on ? g.options.map((n, i) => { const b = el('button', n, over && n === g.right ? 'right' : over && i === g.pick ? 'wrong' : ''); b.type = 'button'; b.disabled = over; b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); choice = i; }; b.onclick = () => { choice = i; }; return b; }) : []));
 }
 
 function frame(now, dt) {
-  const { round, game, arena } = play, info = INFO[round.game], t = (now - play.t0) / 1000;
-  if (t < TIMES.roulette) {
-    const names = Object.keys(INFO), left = 1 - t / TIMES.roulette;
-    const step = Math.floor((1 - left * left) * 16), key = step >= 15 ? round.game : names[(step + round.n) % names.length];
-    if (step !== play.step) { play.step = step; sfx.tick(); overlay('', el('b', INFO[key].name)); paint(INFO[key].bg, INFO[key].sky); }
-    if (!play.warm) { play.warm = true; arena.update(game, 0); stage.render(0); } // prepara a arena escondida
+  const { round, game } = play, info = INFO[round.game];
+  if (!play.goAt && now - play.t0 < TIMES.roulette * 1000) {
+    const t = (now - play.t0) / 1000, race = round.game === 'corrida', names = race ? TRACKS.map(k => k.name) : ROULETTE, left = 1 - t / TIMES.roulette;
+    const step = Math.floor((1 - left * left) * 16), key = step >= 15 ? (race ? TRACKS[round.track].name : round.game) : names[(step + round.n) % names.length], look = race ? info : INFO[key];
+    if (step !== play.step) { play.step = step; sfx.tick(); overlay('', el('b', race ? key : look.name)); paint(look.bg, look.sky); }
     return;
   }
-  if (t < TIMES.roulette + TIMES.order) {
+  if (!play.goAt) return tutorial(dt);
+  if (now - play.goAt < TIMES.order * 1000) {
     if (play.phase !== 'ordem') {
-      play.phase = 'ordem'; sfx.order(); $('gameName').textContent = info.name; paint(info.bg, info.sky); $('stage').classList.remove('spin');
-      overlay('pop', el('b', info.name), el('span', info.hint), ...round.mods.map(m => el('em', MOD_INFO[m].name)));
+      play.phase = 'ordem'; sfx.order(); show('play'); stage.mount($('stage')); play.arena = openArena(stage, play.ctx); clearInput(); $('gameName').textContent = info.name; paint(info.bg, info.sky); $('stage').classList.remove('spin');
+      overlay('pop', el('b', info.name), ...round.mods.map(m => el('em', MOD_INFO[m].name)));
     }
-    arena.update(game, dt); stage.render(dt); return;
+    play.arena.update(game, dt); stage.render(dt); return;
   }
+  const arena = play.arena ??= openArena(stage, play.ctx);
   if (play.phase !== 'jogo') { play.phase = 'jogo'; overlay(''); clearInput(); play.last = now; }
   // passos fixos: o jogo anda igual em telas de 60 ou 120 Hz
   play.acc += Math.min(0.25, (now - play.last) / 1000); play.last = now;
@@ -223,12 +234,15 @@ function frame(now, dt) {
   let at = null;
   if (pointer.x != null) at = arena.point ? arena.point(pointer.x, pointer.y) : { x: pointer.x / box.clientWidth * 1000, y: 0 };
   if (tap && arena.pick) choice = arena.pick(...tap);
+  const steer = arena.race && held && pointer.x != null ? Math.sign(pointer.x - box.clientWidth / 2) : 0; // na corrida, segurar um lado da tela vira
   while (play?.acc >= 1 / 120) {
     play.acc -= 1 / 120;
-    game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a'), dy: has('ArrowDown', 's') - has('ArrowUp', 'w'), x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
+    game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a') || steer, item: useItem, dy: has('ArrowDown', 's') - has('ArrowUp', 'w'), x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
     if (presses && (['esmaga', 'pula', 'mira'].includes(round.game) || (round.game === 'batata' && game.holder === s.me))) sfx.tap();
     clearInput();
     if (game.event) sfx[game.event]();
+    if (game.drop) s.send?.({ type: 'act', n: round.n, d: game.drop.map(v => Math.round(v * 100) / 100) });
+    if (game.gone != null) s.send?.({ type: 'act', n: round.n, d: [game.gone] });
     if (game.passed != null) s.send?.({ type: 'pass', seq: game.passed });
   }
   if (game.done && play.sent && (round.game === 'desvia' || round.game === 'pula')) game.t = Math.min(DURATION[round.game], game.t + dt); // quem caiu continua assistindo
@@ -243,14 +257,56 @@ function frame(now, dt) {
     s.send?.({ type: 'result', n: round.n, ...r }); // por último: pode encerrar a rodada na hora
   }
 }
+// ---------- tutorial ----------
+const touch = matchMedia('(pointer: coarse)').matches;
+function tutorial(dt) {
+  const { round } = play, info = INFO[round.game], guide = GUIDE[round.game];
+  if (play.phase !== 'tutorial') {
+    play.phase = 'tutorial'; overlay(''); show('tutorial'); paint(info.bg, info.sky); stage.mount($('demo'));
+    $('tutNo').textContent = `${round.game === 'corrida' ? 'Corrida' : 'Rodada'} ${round.n} de ${round.total}`;
+    $('tutName').textContent = round.game === 'corrida' ? TRACKS[round.track].name : info.name; $('tutGoal').textContent = guide.goal; $('tutTip').textContent = guide.tip;
+    const block = (title, list) => { const d = el('div'); d.append(el('h4', title), ...list.map(([k, v]) => { const p = el('p'); p.append(el('kbd', k), ` ${v}`); return p; })); return d; };
+    const pc = block('No computador', guide.pc), cel = block('No celular', guide.cel); $('tutKeys').replaceChildren(...(touch ? [cel, pc] : [pc, cel])); $('tutKeys').firstChild.className = 'mine';
+    $('tutMods').replaceChildren(...round.mods.map(m => el('em', `${MOD_INFO[m].name}: ${MOD_TIP[m]}`)));
+    play.until = performance.now() + TIMES.tutorial * 1000; play.left = null; startDemo(); drawReady();
+  }
+  const left = Math.max(0, Math.ceil((play.until - performance.now()) / 1000)); if (left !== play.left) { play.left = left; drawReady(); }
+  runDemo(dt);
+}
+function drawReady() {
+  if (play?.phase !== 'tutorial') return;
+  const on = s.players.filter(p => !p.gone), mine = play.ready.includes(s.me);
+  $('ready').disabled = mine; $('ready').textContent = mine ? 'Esperando os outros...' : 'Pronto!';
+  $('readyNote').textContent = `${play.ready.length} de ${on.length} prontos. Começa em ${play.left ?? TIMES.tutorial} s.`;
+}
+function sendReady() { if (play?.phase === 'tutorial' && !play.ready.includes(s.me)) { $('ready').disabled = true; sfx.good(); s.send?.({ type: 'ready', n: play.round.n }); } }
+$('ready').onclick = sendReady;
+// Demonstração: seu personagem jogando sozinho, em silêncio, com outro sorteio.
+function startDemo() {
+  const round = { ...play.round, seed: (play.round.seed ^ 0x5f3759) >>> 0, mods: [], speed: 1 }, me = { ...play.ctx.me, gone: false }, quiet = { thud() {} };
+  const g = createGame({ ...round, me: me.id, slot: 0, slots: 1 }); if (round.game === 'corrida') g.t = 2.4;
+  play.demo = { g, drive: autopilot(round), arena: openArena(stage, { round, me, players: [me], peers: {}, hud() {}, choices() {}, item() {}, sfx: quiet }), wait: 0, seq: 0, next: 0 };
+}
+function runDemo(dt) {
+  const d = play.demo, g = d.g;
+  if (play.round.game === 'batata' && g.boom == null) {
+    if (g.t >= d.next) { d.seq++; const me = d.seq % 2; g.bomb({ holder: me ? s.me : 'robo-bomba', need: 4, seq: d.seq }); d.next = g.t + (me ? 1.5 : 0.9); d.tap = 0; if (d.seq > 7) g.explode('robo-bomba'); }
+    d.tap = (d.tap ?? 0) + dt; const hit = d.tap > 0.35; if (hit) d.tap = 0; g.update(dt, { presses: +hit });
+  } else for (let left = dt; left > 0; left -= 1 / 60) { if (!g.done || play.round.game === 'batata') { g.update(Math.min(left, 1 / 60), d.drive(g)); if (g.drop) g.traps.push({ k: g.t, x: g.drop[0], z: g.drop[1], mine: true, at: g.t }); } }
+  d.arena.update(g, dt); stage.render(dt);
+  if (g.done || g.boom != null) { d.wait += dt; if (d.wait > 1.6) startDemo(); }
+}
+let itemKey;
+function item(kind) { if (kind === itemKey) return; itemKey = kind; const b = $('item'); b.hidden = !kind; b.textContent = { turbo: 'Turbo', casca: 'Casca' }[kind] ?? ''; b.className = kind ?? ''; }
+
 // Pontos ao vivo de cada um, embaixo da arena
 function tally(id, d) {
-  const i = { pega: 2, esmaga: 0, acha: 0, mira: 1 }[play.round.game]; if (i == null) return;
+  const i = { pega: 2, esmaga: 0, acha: 0, mira: 1, bandeiras: 0 }[play.round.game]; if (i == null) return;
   const e = [...$('strip').children].find(x => x.dataset.id === String(id)); if (e) e.querySelector('strong').textContent = d[i];
 }
 function drawStrip() {
   const old = new Map([...$('strip').children].map(e => [e.dataset.id, e.querySelector('strong').textContent]));
-  $('strip').replaceChildren(...(play.round.game === 'batata' ? [] : s.players.map(p => {
+  $('strip').replaceChildren(...(['batata', 'corrida'].includes(play.round.game) ? [] : s.players.map(p => {
     const st = p.gone ? 'Saiu' : play.status[p.id], d = el('div', '', st && st !== 'Pronto' ? 'out' : ''); d.dataset.id = p.id; d.style.setProperty('--cor', COLORS[p.color]);
     d.append(face(p.avatar, st === 'Fora' ? 'tonto' : 'feliz', p.skin), el('strong', play.phase === 'roleta' ? '' : old.get(String(p.id)) ?? ''), el('small', st ?? (p.id === s.me ? 'Você' : p.name)));
     return d;
@@ -261,7 +317,8 @@ function drawStrip() {
 const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's', 'Enter'];
 const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
 addEventListener('keydown', e => {
-  if (play?.round.game === 'conta' && '1234'.includes(e.key)) choice = +e.key - 1;
+  if (play?.phase === 'tutorial') { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); sendReady(); } return; }
+  if (['conta', 'bandeiras'].includes(play?.round.game) && '1234'.includes(e.key)) choice = +e.key - 1;
   if (!play || !GAME_KEYS.includes(keyOf(e)) || (e.target.closest?.('button') && !e.target.closest('#stage'))) return;
   e.preventDefault();
   if (e.repeat) return;
@@ -271,18 +328,21 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(keyOf(e)));
 addEventListener('blur', () => keys.clear());
 const place = e => { const r = $('stage').getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; };
-$('stage').addEventListener('pointerdown', e => { e.preventDefault(); place(e); if (play?.phase === 'jogo') { presses++; tap = [pointer.x, pointer.y]; } });
+$('stage').addEventListener('pointerdown', e => { e.preventDefault(); held = true; place(e); if (play?.phase === 'jogo') { presses++; tap = [pointer.x, pointer.y]; } });
 $('stage').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) place(e); });
 for (const k of ['pointerup', 'pointercancel']) $('stage').addEventListener(k, e => { if (e.pointerType !== 'mouse') pointer.x = pointer.y = null; });
+for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { held = false; });
+$('item').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useItem = true; });
 $('stage').addEventListener('contextmenu', e => e.preventDefault());
 
-function clearInput() { presses = confirm = navX = navY = 0; tap = choice = null; }
+function clearInput() { presses = confirm = navX = navY = 0; tap = choice = null; useItem = false; }
 
 // ---------- placar ----------
+const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 function detail(r, game) {
   if (r.gone) return 'Saiu';
-  if (r.failed) return { desvia: 'Achatado', batata: 'Explodiu', naoaperta: 'Errou a hora', pega: 'Ficou sem moedas', esmaga: 'Fraquinho', pula: 'Tropeçou', equilibra: 'Quebrou tudo', conta: 'Errou a conta', acha: 'Achou poucos', mira: 'Mira ruim' }[game];
-  return { desvia: 'Sobreviveu', batata: 'Escapou', naoaperta: `${(-r.score / 1000).toFixed(2).replace('.', ',')} s`, pega: `${r.score} moedas`, esmaga: `${r.score} toques`, pula: 'Pulou tudo', equilibra: 'Não caiu', conta: `Acertou em ${(-r.score / 1000).toFixed(1).replace('.', ',')} s`, acha: `Achou ${r.score}`, mira: `${r.score} pontos` }[game];
+  if (r.failed) return { desvia: 'Achatado', batata: 'Explodiu', naoaperta: 'Errou a hora', pega: 'Ficou sem moedas', esmaga: 'Fraquinho', pula: 'Tropeçou', equilibra: 'Quebrou tudo', conta: 'Errou a conta', acha: 'Achou poucos', bandeiras: 'Acertou poucas', corrida: 'Ficou para trás', mira: 'Mira ruim' }[game];
+  return { desvia: 'Sobreviveu', batata: 'Escapou', naoaperta: `${(-r.score / 1000).toFixed(2).replace('.', ',')} s`, pega: `${r.score} moedas`, esmaga: `${r.score} toques`, pula: 'Pulou tudo', equilibra: 'Não caiu', conta: `Acertou em ${(-r.score / 1000).toFixed(1).replace('.', ',')} s`, acha: `Achou ${r.score}`, bandeiras: `${r.score} bandeiras`, corrida: r.score > 500 ? clock(1000 - r.score) : 'Não terminou', mira: `${r.score} pontos` }[game];
 }
 function drawBoard(rows, title, note, final, game) {
   $('boardTitle').textContent = title; $('boardNote').textContent = note; $('podium').hidden = true;
