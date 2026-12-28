@@ -50,3 +50,37 @@ test('Batata-bomba!: só quem está com ela passa', () => {
   g.bomb({ holder: 'a', need: 2, seq: 2 }); g.update(dt, { ...idle, presses: 1 }); assert.equal(g.passed, null);
   g.update(dt, { ...idle, presses: 1 }); assert.equal(g.passed, 2);
 });
+const rate = (n, f) => { let k = 0; for (let s = 0; s < n; s++) k += !f(s).failed; return k / n * 100; };
+const levels = [{ speed: 1 }, { speed: 1.06 ** 9, mods: MODS }];
+test('Pula!: parado perde, pulando na hora dá para vencer em qualquer nível', () => {
+  const jump = g => { const b = g.blocks.find(b => g.t >= b.t && g.bx(b) > g.x); return { presses: b && g.bx(b) - g.x < 190 * (g.r > 50 ? 1.3 : 1) && g.y === 0 ? 1 : 0 }; };
+  for (const l of levels) { const p = rate(60, seed => run(createGame(round('pula', { seed, ...l })), jump)); console.log('pula', p); assert.ok(p > 80); }
+  assert.equal(rate(30, seed => run(createGame(round('pula', { seed })))), 0);
+});
+test('Equilibra!: parado cai, corrigindo com atraso humano segura', () => {
+  assert.equal(rate(30, seed => run(createGame(round('equilibra', { seed })))), 0);
+  for (const l of levels) {
+    const p = rate(60, seed => { const past = []; return run(createGame(round('equilibra', { seed, ...l })), g => { past.push(g.a + g.v * .45); const e = past.at(-15) ?? 0; return { dx: Math.abs(e) < .05 ? 0 : -Math.sign(e) * (l.mods ? -1 : 1) }; }); });
+    console.log('equilibra', p); assert.ok(p > (l.mods ? 30 : 80));
+  }
+});
+test('Conta aí!: contagem certa, opções distintas, toque e teclado', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const g = createGame(round('conta', { seed }));
+    assert.equal(g.crowd.filter(c => c.kind === g.target).length, g.right); assert.ok(g.options.includes(g.right) && g.options[0] > 0);
+    const i = g.options.indexOf(g.right);
+    assert.equal(run(g, g => g.asking ? { tapAt: g.at(i) } : { tapAt: g.at(0), presses: 1 }).failed, false);
+    const h = createGame(round('conta', { seed }));
+    assert.equal(run(h, h => !h.asking ? {} : h.sel === i ? { confirm: 1 } : { navX: i % 2 - h.sel % 2, navY: Math.floor(i / 2) - Math.floor(h.sel / 2) }).failed, false);
+  }
+  const g = createGame(round('conta')); assert.equal(run(g).failed, true); assert.ok(g.t < DURATION.conta);
+});
+test('Acha o diferente!: acerto soma, erro trava', () => {
+  let k = 0; const r = run(createGame(round('acha')), g => ++k % 60 ? {} : { tapAt: g.at(g.board.odd) }); assert.ok(r.score >= 9 && !r.failed);
+  assert.equal(run(createGame(round('acha')), g => ({ tapAt: g.at((g.board.odd + 1) % 16) })).score, 0);
+  const g = createGame(round('acha')); g.update(dt, { ...idle, tapAt: { x: 5, y: 5 } }); assert.equal(g.stun, 0);
+});
+test('Na mosca!: mira boa pontua, sem atirar falha, sempre cabe no tempo', () => {
+  assert.ok(run(createGame(round('mira')), g => ({ presses: Math.abs(g.x - W / 2) < 20 ? 1 : 0 })).score > 260);
+  const g = createGame(round('mira')); assert.equal(run(g).failed, true); assert.ok(g.t <= DURATION.mira + .05, String(g.t));
+});

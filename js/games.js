@@ -136,5 +136,135 @@ function batata({ me, mods }) {
   return g;
 }
 
-const MAKERS = { desvia, naoaperta, pega, esmaga, batata };
+// Corrida: um toque pula. Chão em y = 960.
+function pula({ seed, speed, mods }) {
+  const rand = rng(seed), big = mods.includes('gigante') ? 1.25 : 1, run = 600 * speed, air = 0.64 / speed ** 0.7, high = 290, blocks = [];
+  for (let t = 0.2; t < DURATION.pula - 1.2; t += (0.95 + rand() * 0.75) / speed) blocks.push({ t, kind: rand() < 0.5 ? 'cacto' : 'pedra', h: 95 * big, w: 80 * big });
+  const g = {
+    t: 0, done: false, dead: false, blocks, floor: 960, x: 240, r: 48 * big, y: 0, jumpAt: null, want: 0,
+    bx: b => W + 80 - (g.t - b.t) * run,
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt;
+      g.want = input.presses ? 0.12 : g.want - dt; // aceita o toque um tiquinho antes de cair
+      if (g.jumpAt == null && g.want > 0) { g.jumpAt = g.t; g.want = 0; }
+      if (g.jumpAt != null) {
+        const k = (g.t - g.jumpAt) / air;
+        g.y = k >= 1 ? 0 : high * 4 * k * (1 - k);
+        if (k >= 1) g.jumpAt = null;
+      }
+      for (const b of blocks) if (g.t >= b.t && Math.abs(g.bx(b) - g.x) < (b.w / 2 + g.r) * 0.8 && g.y < b.h * 0.85) { g.dead = g.done = true; return; }
+      if (g.t >= DURATION.pula) g.done = true;
+    },
+    result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
+  };
+  return g;
+}
+
+// Pilha de pratos na cabeça: empurre para o lado contrário da queda.
+function equilibra({ seed, speed, mods }) {
+  const rand = rng(seed), a = rand() * 6, b = rand() * 6, sign = mods.includes('invertido') ? -1 : 1;
+  const g = {
+    t: 0, done: false, dead: false, a: (rand() < 0.5 ? -1 : 1) * 0.06, v: 0, push: 0, limit: 0.95, big: mods.includes('gigante'),
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt;
+      const want = input.dx || (input.x == null ? 0 : clamp((input.x - W / 2) / 260, -1, 1));
+      g.push = want * sign;
+      const wind = (Math.sin(g.t * 1.7 + a) + Math.sin(g.t * 2.9 + b)) * 0.55 * speed;
+      g.v += (3 * speed * Math.sin(g.a) + wind + g.push * 6.5 * speed - g.v * 0.8) * dt;
+      g.a += g.v * dt;
+      if (Math.abs(g.a) > g.limit) { g.dead = g.done = true; return; }
+      if (g.t >= DURATION.equilibra) g.done = true;
+    },
+    result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
+  };
+  return g;
+}
+
+function mix(list, rand) { return list.map(v => [rand(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]); }
+
+// Opções tocáveis, com as setas e espaço como alternativa.
+function choose(g, input, cols, count, hit) {
+  if (input.navX || input.navY) {
+    g.keys = true;
+    const c = clamp(g.sel % cols + (input.navX || 0), 0, cols - 1), r = clamp(Math.floor(g.sel / cols) + (input.navY || 0), 0, count / cols - 1);
+    g.sel = r * cols + c;
+  }
+  if (input.tapAt) { g.keys = false; const i = hit(input.tapAt); return i >= 0 ? i : null; }
+  return input.confirm ? g.sel : null;
+}
+
+function conta({ seed, speed, mods }) {
+  const rand = rng(seed), kinds = mix([0, 1, 2, 3, 4, 5, 6, 7], rand).slice(0, 3), target = kinds[0];
+  const right = 4 + Math.floor(rand() * 5), others = 5 + Math.floor(rand() * 5);
+  const cells = mix(Array.from({ length: 20 }, (_, i) => i), rand);
+  const crowd = Array.from({ length: right + others }, (_, i) => ({
+    kind: i < right ? target : kinds[1 + Math.floor(rand() * 2)], x: 130 + (cells[i] % 4) * 245, y: 330 + Math.floor(cells[i] / 4) * 185, p: rand() * 6,
+  })).sort((p, q) => p.y - q.y);
+  const low = right - Math.floor(rand() * 4), look = 4.6 / Math.sqrt(speed), time = 5;
+  const g = {
+    t: 0, done: false, target, right, crowd, look, options: [0, 1, 2, 3].map(i => low + i), sel: 0, keys: false, pick: null, late: false, big: mods.includes('gigante'),
+    get asking() { return g.t >= look; },
+    at: i => ({ x: 270 + (i % 2) * 460, y: 560 + Math.floor(i / 2) * 300 }),
+    update(dt, input) {
+      if (g.done) return;
+      if (g.asking) {
+        const i = choose(g, input, 2, 4, p => [0, 1, 2, 3].findIndex(i => Math.abs(p.x - g.at(i).x) < 210 && Math.abs(p.y - g.at(i).y) < 130));
+        if (i != null) { g.pick = i; g.done = true; return; }
+      }
+      g.t += dt;
+      if (g.t >= look + time) { g.late = g.done = true; }
+    },
+    result: () => { const ok = g.pick != null && g.options[g.pick] === right; return { score: ok ? -Math.round((g.t - look) * 1000) : 0, failed: !ok }; },
+  };
+  return g;
+}
+
+function acha({ seed, speed, mods }) {
+  const rand = rng(seed);
+  const board = () => {
+    const base = Math.floor(rand() * 8), type = ['boneco', 'cara', 'virado'][Math.floor(rand() * 3)];
+    return { base, type, odd: Math.floor(rand() * 16), other: (base + 1 + Math.floor(rand() * 7)) % 8 };
+  };
+  const g = {
+    t: 0, done: false, found: 0, need: Math.round(3 * speed), board: board(), since: 0, stun: 0, wrong: -1, sel: 0, keys: false, event: null, big: mods.includes('gigante'),
+    at: i => ({ x: 140 + (i % 4) * 240, y: 340 + Math.floor(i / 4) * 235 }),
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt; g.event = null; g.stun = Math.max(0, g.stun - dt);
+      const i = choose(g, input, 4, 16, p => Array.from({ length: 16 }, (_, i) => g.at(i)).findIndex(c => Math.abs(p.x - c.x) < 118 && Math.abs(p.y - c.y) < 116));
+      if (i != null && !g.stun) {
+        if (i === g.board.odd) { g.found++; g.board = board(); g.since = g.t; g.wrong = -1; g.event = 'moeda'; }
+        else { g.wrong = i; g.stun = 0.8; g.event = 'falsa'; }
+      }
+      if (g.t >= DURATION.acha) g.done = true;
+    },
+    result: () => ({ score: g.found, failed: g.found < g.need }),
+  };
+  return g;
+}
+
+// Três tomates em um alvo que vai e volta.
+function mira({ seed, speed, mods }) {
+  const rand = rng(seed), big = mods.includes('gigante') ? 1.25 : 1;
+  const g = {
+    t: 0, done: false, a: rand() * 6, shots: [], wait: 0, left: 3.2, need: 100, r: 165 * big, event: null,
+    get x() { return W / 2 + Math.sin(g.a) * 370; },
+    get total() { return g.shots.reduce((s, v) => s + v, 0); },
+    shoot(points) { g.shots.push(points); g.wait = 0.75; g.left = 3.2; g.event = points ? 'moeda' : 'falsa'; },
+    update(dt, input) {
+      if (g.done) return;
+      g.t += dt; g.event = null;
+      if (g.wait > 0) { g.wait -= dt; if (g.wait <= 0 && g.shots.length === 3) g.done = true; return; }
+      if (input.presses) return g.shoot(Math.max(0, Math.round(100 * (1 - Math.max(0, Math.abs(g.x - W / 2) - 12) / g.r))));
+      g.a += dt * (2.1 + g.shots.length * 0.6) * speed; g.left -= dt;
+      if (g.left <= 0) g.shoot(0);
+    },
+    result: () => ({ score: g.total, failed: g.total < g.need }),
+  };
+  return g;
+}
+
+const MAKERS = { desvia, naoaperta, pega, esmaga, batata, pula, equilibra, conta, acha, mira };
 export const createGame = round => MAKERS[round.game](round);

@@ -72,3 +72,10 @@ Se só restar um jogador conectado, a bomba vai e volta de um robô.
 
 ## A cargo de quem constrói
 Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de velocidades.
+
+## Versão 2: mais minigames, missões e skins
+- Pedido: mais minigames e missões para ganhar skins.
+- Novos: Pula!, Equilibra!, Conta aí!, Acha o diferente!, Na mosca!. São 10 no total; em 10 rodadas, cada um sai uma vez.
+- 12 missões (`js/missions.js`), cada uma libera uma skin visível para todos na sala. O treino também conta, menos em "Turma reunida".
+- O progresso fica no navegador, sem conta: não passa para outro aparelho.
+- Salas da versão 1 e 2 não se misturam. Ao publicar mudanças em `js/` ou `css/`, aumente o `?v=` no `index.html`.

@@ -1,5 +1,5 @@
 // O anfitrião: sorteia, marca o tempo, soma pontos e avisa todo mundo.
-import { buildMatch, scoreRound, finalRank, cleanName, rng, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS } from './rules.js';
+import { buildMatch, scoreRound, finalRank, cleanName, rng, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS } from './rules.js';
 
 const GHOST = 'robo-bomba';
 
@@ -14,16 +14,16 @@ export class Host {
   }
   clear() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   get active() { return [...this.players.values()].filter(p => !p.gone); }
-  rows() { return [...this.players.values()].map(({ id, name, avatar, bot, total, wins, gone }) => ({ id, name, avatar, bot, total, wins, gone })); }
+  rows() { return [...this.players.values()].map(({ id, name, avatar, skin, bot, total, wins, gone }) => ({ id, name, avatar, skin, bot, total, wins, gone })); }
 
   // Devolve o motivo da recusa, ou null se entrou.
-  add({ id, name, avatar, bot = false }) {
+  add({ id, name, avatar, skin, bot = false }) {
     if (this.phase !== 'lobby') return 'busy';
     if (this.players.size >= MAX_PLAYERS) return 'full';
     const used = new Set([...this.players.values()].map(p => p.avatar));
     let a = Number.isInteger(avatar) && avatar >= 0 && avatar < 8 ? avatar : 0;
     while (used.has(a)) a = (a + 1) % 8;
-    this.players.set(id, { id, name: cleanName(name), avatar: a, bot, total: 0, wins: 0, gone: false });
+    this.players.set(id, { id, name: cleanName(name), avatar: a, skin: Number.isInteger(skin) && skin > 0 && skin <= SKINS ? skin : 0, bot, total: 0, wins: 0, gone: false });
     this.lobby();
     return null;
   }
@@ -75,6 +75,10 @@ export class Host {
     if (game === 'naoaperta') { score = -Math.round(280 + r() * 400); at = failed ? 1 + r() * 3 : 7.5; }
     if (game === 'pega') score = Math.round(5 + r() * 12);
     if (game === 'esmaga') score = Math.round(12 * speed + 4 + r() * 22);
+    if (game === 'pula' || game === 'equilibra') { at = failed ? 2 + r() * (dur - 3) : dur; score = at; }
+    if (game === 'conta') { at = 6 + r() * 3; score = -Math.round((at - 4.6) * 1000); }
+    if (game === 'acha') score = Math.round(3 * speed + r() * 5);
+    if (game === 'mira') { at = 6 + r() * 4; score = Math.round(110 + r() * 150); }
     this.after(intro + at + 0.05, () => this.receive(p.id, { type: 'result', n, score, failed }));
   }
   receive(id, m) {

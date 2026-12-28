@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap"><body style="margin:0;background:#ddd"><canvas id="c" width="1800" height="1450"></canvas><script type="module">
+import { createGame, W } from '../js/games.js'; import { drawGame } from '../js/view.js'; import { buddy } from '../js/art.js'; import { MODS } from '../js/rules.js';
+await document.fonts.load('40px "Lilita One"'); const c = document.getElementById('c').getContext('2d'), me = { id: 'a', avatar: 1, skin: 11 };
+const list = [['pula', 1.45], ['equilibra', 1], ['conta', 2], ['conta', 5.2], ['acha', 2], ['mira', 1.2]];
+[[], MODS].forEach((mods, row) => list.forEach(([game, until], i) => {
+  const g = createGame({ game, seed: 5, speed: 1, mods }); let k = 0;
+  while (g.t < until && !g.done) g.update(1 / 60, { dx: 0, dy: 0, x: null, y: null, presses: game === 'pula' ? +(g.blocks.some(b => g.t >= b.t && g.bx(b) > g.x && g.bx(b) - g.x < 200) && !g.y) : game === 'mira' ? +(Math.abs(g.x - W / 2) < 60) : 0, navX: game === 'acha' && row && k++ === 5 ? 1 : 0 });
+  c.save(); c.translate(i * 300, row * 400); c.beginPath(); c.rect(0, 0, 296, 396); c.clip(); drawGame(c, 296, 396, g, { game, mods, speed: 1 }, me, [me]); c.restore();
+}));
+c.fillStyle = '#fff'; c.fillRect(0, 800, 1800, 650);
+for (let s = 0; s < 13; s++) for (let a = 0; a < 8; a++) buddy(c, 75 + s * 137, 865 + a * 80, 26, a, { skin: s });
+document.title = 'ok';
+</script>

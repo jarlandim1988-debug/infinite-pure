@@ -50,3 +50,7 @@ test('jogar de novo tira quem saiu e zera pontos', t => {
   const { h, tick } = make(t, 3, 1); h.start(); h.remove('p2'); tick(40); h.toLobby();
   assert.deepEqual(h.rows().map(p => [p.id, p.total]), [['p0', 0], ['p1', 0]]);
 });
+test('skin inválida vira nenhuma', t => {
+  const { h } = make(t, 0); [3, 99, -1, 'x', undefined].forEach((skin, i) => h.add({ id: 's' + i, name: 'a', avatar: 0, skin }));
+  assert.deepEqual(h.rows().map(p => p.skin), [3, 0, 0, 0, 0]);
+});

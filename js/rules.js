@@ -1,10 +1,11 @@
 // Regras puras: sorteio, dificuldade e pontuação. Nada aqui toca na tela.
-export const GAMES = ['desvia', 'batata', 'naoaperta', 'pega', 'esmaga'];
+export const GAMES = ['desvia', 'batata', 'naoaperta', 'pega', 'esmaga', 'pula', 'equilibra', 'conta', 'acha', 'mira'];
 export const MODS = ['invertido', 'girando', 'gelo', 'gigante'];
-export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmaga: 6 };
+export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmaga: 6, pula: 12, equilibra: 12, conta: 11, acha: 10, mira: 12 };
 export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5 };
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;
+export const SKINS = 12;
 
 export function rng(seed) {
   let a = seed >>> 0;

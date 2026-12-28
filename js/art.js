@@ -15,8 +15,8 @@ const poly = (...p) => c => { p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.mo
 const box = (x, y, w, h, r) => c => c.roundRect(x, y, w, h, r);
 
 // mood: feliz | panico | tonto
-export function buddy(c, x, y, r, i, { mood = 'feliz', squash = 0, tilt = 0, look = 0 } = {}) {
-  const col = BUDDIES[i]?.color ?? '#fff';
+export function buddy(c, x, y, r, i, { mood = 'feliz', squash = 0, tilt = 0, look = 0, skin = 0 } = {}) {
+  const col = skin === 12 ? '#ffc928' : BUDDIES[i]?.color ?? '#fff';
   c.save(); c.translate(x, y); c.rotate(tilt); c.translate(0, squash * r); c.scale(r * (1 + squash * 0.6), r * (1 - squash));
   let ey = -0.12;
   if (i === 1) { shape(c, col, poly([-.85, -.3], [-.78, -1.15], [-.15, -.8])); shape(c, col, poly([.85, -.3], [.78, -1.15], [.15, -.8])); }
@@ -42,6 +42,25 @@ export function buddy(c, x, y, r, i, { mood = 'feliz', squash = 0, tilt = 0, loo
   else if (mood === 'panico') shape(c, '#7a1030', c => c.ellipse(0, .38, .2, .25, 0, 0, 7), .07);
   else if (mood === 'tonto') shape(c, null, c => { c.moveTo(-.25, .42); c.quadraticCurveTo(0, .2, .25, .42); }, .08);
   else shape(c, '#7a1030', c => { c.moveTo(-.32, .22); c.quadraticCurveTo(0, .75, .32, .22); c.closePath(); }, .07);
+  if (skin) wear(c, skin, [-.82, -.72, -.84, -.72, -.68, -.84, -.84, -.8][i] ?? -.8, ex, ey);
+  c.restore();
+}
+
+// Skins, desenhadas por cima do boneco. top: alto da cabeça; ex, ey: olhos.
+function wear(c, skin, top, ex, ey) {
+  c.save();
+  if (skin === 1) { c.translate(0, top); shape(c, '#ff3d5a', c => { c.moveTo(-.62, .12); c.bezierCurveTo(-.62, -.62, .62, -.62, .62, .12); c.closePath(); }); shape(c, '#c81f3c', box(.1, 0, .95, .2, .1), .08); shape(c, '#fff', circ(0, -.44, .08), .06); }
+  if (skin === 2) { c.translate(0, top); shape(c, '#38b6ff', poly([-.48, .1], [.48, .1], [0, -1])); c.save(); c.beginPath(); poly([-.48, .1], [.48, .1], [0, -1])(c); c.clip(); c.fillStyle = '#ffd21f'; for (const k of [-.15, -.55]) c.fillRect(-1, k, 2, .16); c.restore(); shape(c, '#ff3d8b', circ(0, -1, .17), .08); }
+  if (skin === 3) { c.translate(0, top); shape(c, '#ffb400', c => { c.arc(0, .1, .68, Math.PI, 0); c.closePath(); }); shape(c, '#ffd86b', box(-.13, -.68, .26, .72, .1), .07); shape(c, '#ffb400', box(-.95, .02, 1.9, .2, .1), .09); }
+  if (skin === 4) { c.translate(0, top); shape(c, '#33284d', box(-.5, -.9, 1, 1, .08)); c.fillStyle = '#ffd21f'; c.fillRect(-.45, -.18, .9, .2); shape(c, '#33284d', box(-.88, .02, 1.76, .18, .09), .08); }
+  if (skin === 5) { const y = Math.max(top + .2, ey - .42); shape(c, '#ff3d3d', poly([.8, y + .05], [1.4, y - .3], [1.3, y + .02], [1.45, y + .3]), .08); shape(c, '#ff3d3d', box(-.93, y - .1, 1.86, .24, .08), .08); shape(c, '#e8e8f5', box(-.24, y - .13, .48, .3, .06), .07); }
+  if (skin === 6) { for (const s of [-1, 1]) { shape(c, '#1c1230', box(s * ex - .29, ey - .17, .58, .38, .13), .06); c.fillStyle = '#ffffff88'; c.fillRect(s * ex - .16, ey - .08, .12, .07); } shape(c, null, poly([-ex, ey - .13], [ex, ey - .13]), .1); }
+  if (skin === 7) { c.translate(0, top); ['#ff3d8b', '#ff7a1a', '#2fe04f', '#ff7a1a', '#ff3d8b'].forEach((k, n) => { c.save(); c.translate((n - 2) * .22, Math.abs(n - 2) * .06); c.rotate((n - 2) * .22); shape(c, k, poly([-.2, .2], [.2, .2], [0, n === 2 ? -.9 : -.7]), .08); c.restore(); }); }
+  if (skin === 8) { shape(c, null, poly([-.85, ey - .3], [.85, ey + .02]), .09); shape(c, '#1c1230', c => { c.moveTo(ex - .28, ey - .22); c.lineTo(ex + .28, ey - .14); c.quadraticCurveTo(ex + .26, ey + .3, ex, ey + .3); c.quadraticCurveTo(ex - .26, ey + .26, ex - .28, ey - .22); }, .05); }
+  if (skin === 9) { c.translate(0, top); for (const [x, k] of [[-.42, '#ff8fc7'], [.42, '#8fd3ff'], [-.22, '#c77dff'], [.22, '#ffe14a']]) shape(c, k, circ(x, .04, .2), .07); shape(c, '#fff3c4', poly([-.17, 0], [.17, 0], [.06, -1.05]), .08); c.lineWidth = .06; for (const k of [-.25, -.5]) { c.beginPath(); c.moveTo(-.1, k + .06); c.lineTo(.13, k - .06); c.stroke(); } }
+  if (skin === 10) { shape(c, null, c => c.arc(0, -.05, 1.02, Math.PI * 1.08, Math.PI * 1.92), .3); c.strokeStyle = '#7a4dff'; c.lineWidth = .15; c.beginPath(); c.arc(0, -.05, 1.02, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); for (const s of [-1, 1]) shape(c, '#2fe04f', box(s * .98 - .17, -.35, .34, .62, .15), .09); }
+  if (skin === 11) { c.translate(0, top); shape(c, '#ffd21f', poly([-.6, .14], [-.7, -.6], [-.33, -.25], [0, -.78], [.33, -.25], [.7, -.6], [.6, .14])); for (const [x, y, k] of [[-.32, -.02, '#ff3d5a'], [0, -.08, '#38b6ff'], [.32, -.02, '#2fe04f']]) shape(c, k, circ(x, y, .1), .05); }
+  if (skin === 12) { shape(c, null, c => c.ellipse(0, top - .42, .55, .17, 0, 0, 7), .26); c.strokeStyle = '#fff3a0'; c.lineWidth = .13; c.beginPath(); c.ellipse(0, top - .42, .55, .17, 0, 0, 7); c.stroke(); for (const [x, y, r] of [[-.95, -.6, .24], [.98, -.3, .2], [-.9, .7, .18], [.8, .75, .26]]) star(c, x, y, r, '#fff', 5, .3); }
   c.restore();
 }
 
@@ -69,6 +88,15 @@ export function thing(c, kind, x, y, r, rot = 0) {
     shape(c, '#33284d', circ(0, .1, .85), .1); shape(c, '#33284d', box(-.22, -.95, .44, .3, .05), .08);
     c.fillStyle = '#ffffff55'; c.beginPath(); c.ellipse(-.35, -.25, .2, .12, -.7, 0, 7); c.fill();
     shape(c, null, c => { c.moveTo(0, -.95); c.quadraticCurveTo(.1, -1.4, .5, -1.3); }, .1);
+  } else if (kind === 'cacto') {
+    for (const s of [-1, 1]) shape(c, '#1f9e4a', box(s * .62 - .2, -.45, .4, .75, .2)), shape(c, '#1f9e4a', box(Math.min(0, s * .62), .05, .62, .3, .12));
+    shape(c, '#2fc25d', box(-.36, -1, .72, 2, .34)); c.strokeStyle = '#146b32'; c.lineWidth = .07; for (const x of [-.12, .12]) { c.beginPath(); c.moveTo(x, -.7); c.lineTo(x, .85); c.stroke(); }
+  } else if (kind === 'pedra') {
+    shape(c, '#9aa0b8', poly([-1, 1], [-.85, .1], [-.4, -.75], [.25, -.9], [.8, -.2], [1, 1])); c.fillStyle = '#c4c9dc'; c.beginPath(); poly([-.55, .1], [-.25, -.5], [.1, -.55], [-.1, .05])(c); c.fill();
+  } else if (kind === 'tomate') {
+    shape(c, '#ff4b4b', circ(0, .05, .9)); shape(c, '#2fae4a', poly([0, -.5], [-.5, -.65], [-.15, -.85], [0, -1.15], [.15, -.85], [.5, -.65]), .08);
+  } else if (kind === 'prato') {
+    shape(c, '#fff', c => c.ellipse(0, 0, 1, .2, 0, 0, 7), .07); shape(c, '#8fd3ff', c => c.ellipse(0, -.03, .55, .08, 0, 0, 7), .04);
   } else if (kind === 'melancia') {
     shape(c, '#2fae4a', c => c.ellipse(0, 0, 1, .85, 0, 0, 7), .07);
     c.strokeStyle = '#176b30'; c.lineWidth = .12; for (const k of [-.55, 0, .55]) { c.beginPath(); c.ellipse(0, 0, Math.abs(k) || .01, .76, 0, k < 0 ? Math.PI / 2 : -Math.PI / 2, k < 0 ? Math.PI * 1.5 : Math.PI / 2); c.stroke(); }

@@ -76,3 +76,22 @@ header b{white-space:nowrap}header .leave{justify-self:end}
 @media(max-width:480px){header{font-size:17px}#avatars{grid-template-columns:repeat(4,64px);justify-content:center}#rounds{grid-template-columns:repeat(5,minmax(0,1fr))}.panel.wide{padding:16px}#hero{height:clamp(120px,22dvh,260px)}}
 @media(min-width:900px) and (min-height:560px){#home{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,430px);justify-content:center;align-items:center;gap:40px;padding-inline:40px}#hero{height:min(86dvh,860px)}h1{font-size:76px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#skinHero{display:block;width:100%;height:210px;background:var(--yellow);border:4px solid var(--ink);border-radius:22px}
+.small{font-size:15px}
+#missionList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#missionList button{width:100%;display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:#f3eefb;border:4px solid transparent;border-radius:18px;padding:6px 12px 6px 6px}
+#missionList button[aria-pressed=true]{border-color:var(--ink);background:var(--yellow)}
+#missionList button:disabled{cursor:default}
+#missionList canvas{width:72px;height:72px}
+#missionList .locked canvas{filter:grayscale(1) opacity(.55)}
+#missionList b{display:block;font:400 20px/1.1 "Lilita One","Arial Black",sans-serif}
+#missionList span span{display:block;font-size:15px;line-height:1.25}
+#missionList i{display:block;height:12px;margin-top:5px;border:2px solid var(--ink);border-radius:7px;background:#fff;overflow:hidden}
+#missionList i u{display:block;height:100%;background:var(--green)}
+#missionList em{font-style:normal;font-weight:900;font-size:15px}
+#toasts{position:fixed;z-index:20;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;pointer-events:none;padding:0 12px}
+#toasts div{display:grid;grid-template-columns:64px auto;align-items:center;gap:10px;background:#fff;border:4px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:4px 18px 4px 6px;font-weight:900;animation:drop .35s cubic-bezier(.2,1.6,.5,1)}
+#toasts canvas{width:64px;height:64px}
+#toasts b{display:block;font:400 22px/1.1 "Lilita One","Arial Black",sans-serif}
+@keyframes drop{from{transform:translateY(160%)}}
