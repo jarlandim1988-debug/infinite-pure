@@ -1,5 +1,5 @@
 // Lógica dos minigames, sem nada de tela. O desenho 3D fica em arenas.js.
-import { rng, DURATION } from './rules.js';
+import { rng, DURATION, BUDDIES } from './rules.js';
 import { COUNTRIES } from './flags.js';
 import { W, clamp, FIELD, movePlayer, spot, mix, choose, quiz } from './kit.js';
 import * as MORE from './games2.js';
@@ -168,7 +168,7 @@ function equilibra({ seed, speed, mods }) {
 }
 
 function conta({ seed, speed, mods }) {
-  const rand = rng(seed), kinds = mix([0, 1, 2, 3, 4], rand).slice(0, 3), target = kinds[0];
+  const rand = rng(seed), kinds = mix(Array.from({ length: BUDDIES }, (_, i) => i), rand).slice(0, 3), target = kinds[0];
   const right = 4 + Math.floor(rand() * 5), others = 5 + Math.floor(rand() * 5);
   const cells = mix(Array.from({ length: 20 }, (_, i) => i), rand);
   const crowd = Array.from({ length: right + others }, (_, i) => ({
@@ -196,8 +196,8 @@ function conta({ seed, speed, mods }) {
 function acha({ seed, speed, mods }) {
   const rand = rng(seed);
   const board = () => {
-    const base = Math.floor(rand() * 5), type = ['boneco', 'costas', 'skin'][Math.floor(rand() * 3)];
-    return { base, type, odd: Math.floor(rand() * 16), other: (base + 1 + Math.floor(rand() * 4)) % 5, skin: [2, 4, 11, 14, 13][Math.floor(rand() * 5)] };
+    const base = Math.floor(rand() * BUDDIES), type = ['boneco', 'costas', 'skin'][Math.floor(rand() * 3)];
+    return { base, type, odd: Math.floor(rand() * 16), other: (base + 1 + Math.floor(rand() * (BUDDIES - 1))) % BUDDIES, skin: [2, 4, 11, 14, 13][Math.floor(rand() * 5)] };
   };
   const g = {
     t: 0, done: false, found: 0, need: Math.round(3 * speed), board: board(), since: 0, stun: 0, wrong: -1, sel: 0, keys: false, event: null, big: mods.includes('gigante'),

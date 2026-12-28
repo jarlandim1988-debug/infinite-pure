@@ -115,3 +115,7 @@ test('perguntas novas: 4 opções diferentes com a certa', () => {
   for (const game of ['cortrocada', 'capitais', 'letra']) for (let seed = 0; seed < 50; seed++) run(createGame(round(game, { seed, speed: 1.5 })), g => { assert.equal(new Set(g.options).size, 4, game); assert.ok(g.options.includes(g.right)); if (game === 'letra') assert.equal(g.q.text.replace('_', g.right), g.q.word); return { choice: g.options.indexOf(g.right) }; });
 });
 test('Labirinto!: sempre tem saída', () => { for (let seed = 0; seed < 300; seed++) { const g = createGame(round('labirinto', { seed })); assert.notEqual(g.route(), undefined); } });
+test('todos os personagens aparecem em Conta aí! e Acha o diferente!', () => {
+  const a = new Set(), b = new Set(); for (let seed = 0; seed < 400; seed++) { a.add(createGame(round('conta', { seed })).target); const { base, other } = createGame(round('acha', { seed })).board; b.add(base); assert.notEqual(base, other); }
+  assert.equal(a.size, 12); assert.equal(b.size, 12);
+});

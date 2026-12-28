@@ -2,11 +2,18 @@
 import * as T from '../vendor/three.js';
 
 export const HEROES = [
-  { name: 'Banana Ninja', trait: 'Rápido e brincalhão', plural: 'BANANAS', color: '#ffd21f' },
+  { name: 'Banana Ninja', trait: 'Rápido e brincalhão', plural: 'BANANAS', fem: true, color: '#ffd21f' },
   { name: 'Cacto Furioso', trait: 'Forte e explosivo', plural: 'CACTOS', color: '#5fc22e' },
   { name: 'Inventô', trait: 'Robô tecnológico', plural: 'ROBÔS', color: '#ff9a2e' },
   { name: 'Gato do Caos', trait: 'Ágil e imprevisível', plural: 'GATOS', color: '#ff7a1a' },
   { name: 'Pinguim Chefe', trait: 'Estratégico e engraçado', plural: 'PINGUINS', color: '#2f6bff' },
+  { name: 'Capivara Zen', trait: 'Tranquila, nada abala', plural: 'CAPIVARAS', fem: true, color: '#b57a45' },
+  { name: 'Dino Bravo', trait: 'Barulhento e corajoso', plural: 'DINOS', color: '#8a5cf0' },
+  { name: 'Tubarão Radical', trait: 'Surfista e destemido', plural: 'TUBARÕES', color: '#3f97e0' },
+  { name: 'Morango Rock', trait: 'Doce por fora, rock por dentro', plural: 'MORANGOS', color: '#f0304a' },
+  { name: 'Galinha Pirada', trait: 'Ninguém entende, todo mundo ama', plural: 'GALINHAS', fem: true, color: '#ffffff' },
+  { name: 'Panda Gamer', trait: 'Só mais uma partidinha', plural: 'PANDAS', color: '#3a3346' },
+  { name: 'Sapo Rapper', trait: 'Cheio de rima e estilo', plural: 'SAPOS', color: '#9be02a' },
 ];
 export const COLORS = ['#ffd21f', '#ff3d5a', '#38b6ff', '#2fe04f', '#c77dff', '#ff8a1f', '#ff8fd0', '#ffffff'];
 
@@ -218,6 +225,83 @@ const BUILD = [
     for (const L of [P.legL, P.legR]) { L.limb('#ffa61a', [0, -.1, 0], [0, -.45, 0], .1); for (const j of [-1, 0, 1]) L.ball('#ffa61a', [j * .11, -.53, .16 - Math.abs(j) * .04], [.1, .09, .22]); }
     return { arm: [.55, 1.38], leg: .27, hat: { x: 0, y: 2.27, r: .45 }, eye: e };
   },
+  function capybara(P, skin) {
+    const c = '#b0743e', l = '#d09a62', d = '#4a2c1c';
+    P.body.ball(c, [0, 1.02, 0], [.5, .5, .43]); P.body.ball(l, [0, .96, .1], [.36, .4, .38]); P.body.add(ring(.33, .1), '#3fc4c9', [0, 1.38, 0], { r: [Math.PI / 2, 0, 0], s: [1, 1, 1] }); P.body.add(box(.2, .5, .08, .04), '#3fc4c9', [.22, 1.14, .4], { r: [-.2, 0, .06] }); P.body.add(box(.21, .07, .09, .02), '#ffffff', [.21, .98, .43], { r: [-.2, 0, .06] });
+    P.head.add(box(.86, .7, .8, .3), c, [0, .42, -.02]); P.head.add(box(.66, .46, .56, .21), l, [0, .3, .4]); P.head.add(box(.34, .16, .08, .06), d, [0, .45, .67]); for (const k of [-1, 1]) { P.head.ball('#1c100c', [k * .08, .45, .72], [.035, .045, .02]); P.head.ball(c, [k * .34, .78, -.12], [.12, .13, .08]); P.head.ball(d, [k * .34, .78, -.07], [.07, .08, .05]); }
+    P.head.add(box(.26, .035, .04, .015), d, [0, .2, .68]); P.head.add(box(.035, .1, .04, .015), d, [0, .28, .68]); P.head.add(box(.13, .1, .05, .02), '#ffffff', [0, .14, .66]);
+    const e = { x: 0, y: .58, z: .36, gap: .27 }; eyes(P.head, e, { r: .11, brow: null }); for (const k of [-1, 1]) P.head.ball(c, [k * .27, .635, .385], [.13, .075, .085]); // pálpebra pesada
+    if (SLOT[skin] !== 'head') { P.head.ball('#ff9a1f', [0, .92, .02], [.2, .18, .2]); P.head.add(cone(.05, .1, 6), '#6b4a20', [0, 1.12, .02]); P.head.ball('#4fc04a', [.1, 1.12, .02], [.13, .03, .07], { r: [0, 0, .3] }); }
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.limb(c, [0, 0, 0], [k * .2, -.36, .04], .13, .11); fist(A, d, k * .22, -.5, .08, null, .14); }
+    for (const L of [P.legL, P.legR]) { L.limb(c, [0, .05, 0], [0, -.42, 0], .15); L.add(box(.36, .1, .56, .05), '#3fc4c9', [0, -.57, .08]); L.ball(d, [0, -.48, .1], [.15, .1, .22]); L.add(box(.36, .07, .14, .03), '#ffffff', [0, -.42, .12]); }
+    return { arm: [.44, 1.24], leg: .21, neck: 1.42, hat: { x: 0, y: .8, r: .46 }, eye: e };
+  },
+  function dino(P, skin) {
+    const c = '#8250ee', l = '#ffd98a', o = '#ff8a24';
+    P.body.ball(c, [0, 1.02, 0], [.52, .56, .48]); P.body.ball(l, [0, .96, .13], [.38, .46, .4]); for (const y of [.74, .92, 1.1]) P.body.add(box(.5 - Math.abs(y - .92) * .8, .03, .04, .01), '#e0ae58', [0, y, .515 - Math.abs(y - .95) * .16]);
+    let a = [0, .85, -.35]; [[0, .62, -.72, .24], [.06, .5, -1.05, .17], [.16, .56, -1.32, .09]].reduce((r, [x, y, z, w]) => { P.body.limb(c, a, [x, y, z], r, w); a = [x, y, z]; return w; }, .33); for (const [y, z, r] of [[1.35, -.44, .16], [1.08, -.52, .19], [.88, -.74, .15], [.74, -1.02, .11]]) P.body.add(cone(r, r * 2, 4), o, [0, y, z], { r: [-1.1, 0, 0], s: [.45, 1, 1] });
+    P.head.ball(c, [0, .46, -.04], [.52, .46, .48]); P.head.add(box(.78, .36, .66, .17), c, [0, .4, .38]); P.head.add(box(.7, .2, .58, .1), '#6a3bd0', [0, .13, .32]); P.head.add(box(.6, .08, .5, .03), '#c2243c', [0, .22, .36]);
+    for (const k of [-1, 1]) { P.head.ball('#3b1c80', [k * .15, .51, .7], [.05, .04, .03]); for (const [x, z] of [[.3, .62], [.33, .42], [.13, .69]]) P.head.add(cone(.05, .13, 6), '#ffffff', [k * x, .2, z], { r: [Math.PI, 0, 0] }); }
+    for (const [y, z, r] of [[.93, -.02, .16], [.8, -.32, .17], [.5, -.5, .16]]) if (SLOT[skin] !== 'head' || y < .7) P.head.add(cone(r, r * 2, 4), o, [0, y, z], { r: [y > .9 ? -.1 : y > .6 ? -.7 : -1.4, 0, 0], s: [.45, 1, 1] });
+    const e = { x: 0, y: .72, z: .33, gap: .25 }; eyes(P.head, e, { r: .14, mad: .4, brow: '#4a22a8' });
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.limb(c, [0, 0, 0], [k * .16, -.24, .1], .11); fist(A, c, k * .19, -.36, .16, null, .14); for (let i = 0; i < 3; i++) A.add(cone(.03, .1, 6), '#ffffff', [k * .19 + (i - 1) * .08, -.42, .3], { r: [1.7, 0, 0] }); }
+    for (const L of [P.legL, P.legR]) { L.limb(c, [0, .05, 0], [0, -.4, 0], .19, .15); L.ball(c, [0, -.5, .1], [.21, .13, .3]); for (const j of [-1, 0, 1]) L.add(cone(.045, .13, 6), '#ffffff', [j * .11, -.54, .38], { r: [Math.PI / 2, 0, 0] }); }
+    return { arm: [.45, 1.26], leg: .25, neck: 1.4, hat: { x: 0, y: .9, r: .48 }, eye: e };
+  },
+  function shark(P, skin) {
+    const c = '#3b8fdc', w = '#f6fbff', g = new T.LatheGeometry(new T.CatmullRomCurve3([[0, .52], [.3, .56], [.47, .85], [.52, 1.25], [.5, 1.7], [.4, 2.1], [.2, 2.42], [0, 2.56]].map(([x, y]) => new V(x, y, 0))).getPoints(36).map(p => new T.Vector2(Math.max(0, p.x), p.y)), 28);
+    P.body.add(g, c); P.body.ball(w, [0, 1.18, .12], [.41, .6, .44]);
+    P.body.add(cone(.3, .62, 4), '#2c74bb', [0, 1.6, -.6], { r: [-.95, 0, 0], s: [.28, 1, 1] }); for (const k of [-1, 1]) { P.body.add(cone(.2, .56, 4), '#2c74bb', [0, .92 + k * .22, -.72], { r: [k > 0 ? -.6 : -2.4, 0, 0], s: [.3, 1, 1] }); for (let i = 0; i < 3; i++) P.body.add(box(.03, .17, .03, .01), '#2468a8', [k * (.47 - i * .012), 1.42, .22 - i * .09], { r: [0, k * .9, 0] }); }
+    P.body.ball('#5c0f1c', [0, 1.52, .43], [.31, .17, .12]); P.body.ball('#ff5a6a', [0, 1.45, .51], [.18, .07, .06]); for (let i = -3; i <= 3; i++) { const x = i * .083, z = .535 - x * x * .55; P.body.add(cone(.045, .12, 4), '#ffffff', [x, 1.635 - x * x * .5, z], { r: [Math.PI, 0, 0] }); if (Math.abs(i) < 3) P.body.add(cone(.04, .1, 4), '#ffffff', [x, 1.41 + x * x * .6, z + .015]); }
+    P.body.add(cyl(.51, .44, .42, 28), '#ff7a24', [0, .8, 0]); P.body.add(ring(.505, .035), '#ffffff', [0, 1.01, 0], { r: [Math.PI / 2, 0, 0] }); for (const q of [-.6, .5, 1.6, -1.8, 2.9]) for (let j = 0; j < 5; j++) P.body.ball('#ffe14a', [Math.sin(q + Math.cos(j * 1.257) * .13) * .49, .82 + Math.sin(j * 1.257) * .07, Math.cos(q + Math.cos(j * 1.257) * .13) * .49], .04);
+    const e = { x: 0, y: 1.96, z: .37, gap: .19 }; eyes(P.body, e, { r: .12, mad: .45, brow: '#1f5a96' });
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.ball(c, [k * .12, -.26, .02], [.11, .36, .2], { r: [0, 0, k * .4] }); A.add(cone(.17, .36, 4), c, [k * .27, -.58, .02], { r: [0, 0, Math.PI + k * .45], s: [.6, 1, 1] }); }
+    for (const L of [P.legL, P.legR]) { L.limb('#ff7a24', [0, .05, 0], [0, -.14, 0], .19); L.limb(c, [0, -.14, 0], [0, -.42, 0], .13); L.ball(c, [0, -.51, .12], [.18, .11, .3]); }
+    return { arm: [.5, 1.36], leg: .23, hat: { x: 0, y: 2.34, r: .42 }, eye: e };
+  },
+  function strawberry(P, skin) {
+    const g = new T.LatheGeometry(new T.CatmullRomCurve3([[0, .5], [.17, .55], [.36, .85], [.55, 1.3], [.64, 1.72], [.55, 2.02], [.3, 2.16], [0, 2.18]].map(([x, y]) => new V(x, y, 0))).getPoints(36).map(p => new T.Vector2(Math.max(0, p.x), p.y)), 30); P.body.add(g, '#ee2743');
+    const rad = y => y < .85 ? .17 + (y - .55) * .63 : y < 1.3 ? .36 + (y - .85) * .42 : y < 1.72 ? .55 + (y - 1.3) * .21 : .64 - (y - 1.72) * .3;
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 9; i++) { const y = .8 + r * .22, q = i / 9 * 6.283 + (r % 2) * .35; if (Math.cos(q) > .55 && y > 1.25 && y < 1.98) continue; P.body.ball('#ffe27a', [Math.sin(q) * rad(y), y, Math.cos(q) * rad(y)], [.03, .045, .03]); }
+    const top = SLOT[skin] === 'head' ? .7 : 1; for (let i = 0; i < 8; i++) { const q = i / 8 * 6.283; P.body.add(cone(.17, .62 * top, 5), i % 2 ? '#3fb54a' : '#2f9a3c', [Math.sin(q) * .3, 2.15 - .02 * i % 2, Math.cos(q) * .3], { r: [Math.cos(q) * 1.75, 0, -Math.sin(q) * 1.75], s: [1, 1, .35] }); } if (SLOT[skin] !== 'head') { P.body.limb('#3f8f35', [0, 2.15, 0], [.1, 2.46, 0], .07, .05); for (const [x, z, k] of [[-.12, .1, -.5], [.05, .16, .1], [.18, 0, .6]]) P.body.add(cone(.09, .42, 5), '#4cc95a', [x, 2.36, z], { r: [0, 0, -k] }); }
+    const e = { x: 0, y: 1.72, z: .59, gap: .2 }; eyes(P.body, e, { r: .13, mad: .38 }); mouth(P.body, 0, 1.42, .555, .21, .14); P.body.ball('#ff7a8a', [.03, 1.3, .63], [.09, .13, .05]);
+    for (let i = 0; i < 14; i++) { const q = i / 14 * 6.283; P.body.ball('#dfe3ee', [Math.sin(q) * .46, 1.0, Math.cos(q) * .46], .04); } P.body.add(cyl(.455, .425, .15, 28), '#1b1722', [0, 1.0, 0]);
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.limb('#ee2743', [0, 0, 0], [k * .2, -.24, 0], .08); A.limb('#ee2743', [k * .2, -.24, 0], [k * .22, -.4, .08], .075); A.add(cyl(.12, .12, .14, 16), '#1b1722', [k * .22, -.4, .08]); for (let i = 0; i < 6; i++) { const q = i / 6 * 6.283; A.add(cone(.03, .09, 6), '#dfe3ee', [k * .22 + Math.sin(q) * .14, -.4, .08 + Math.cos(q) * .14], { r: [Math.PI / 2 * Math.cos(q), 0, -Math.PI / 2 * Math.sin(q)] }); } fist(A, '#ffffff', k * .23, -.57, .13, null, .17); }
+    for (const L of [P.legL, P.legR]) { L.limb('#1b1722', [0, .05, 0], [0, -.35, 0], .1); shoe(L, '#1b1722', '#ee2743', '#8a90a6'); }
+    return { arm: [.55, 1.42], leg: .19, hat: { x: 0, y: 2.24, r: .47 }, eye: e };
+  },
+  function chicken(P, skin) {
+    const w = '#fdfbf5', r = '#e8202c';
+    P.body.ball(w, [0, 1.05, 0], [.6, .6, .6]); P.body.limb(w, [0, 1.3, .04], [0, 1.88, .08], .44, .36); for (const [x, y, z] of [[0, 1.42, -.62], [-.18, 1.34, -.6], [.18, 1.34, -.6]]) P.body.ball(w, [x, y, z], [.1, .36, .13], { r: [-.7, 0, -x * 1.6] }); for (const k of [-1, 0, 1]) P.body.ball('#efe6d2', [k * .2, 1.0 - Math.abs(k) * .04, .52], [.12, .1, .1]);
+    if (SLOT[skin] !== 'head') for (const [z, y, s] of [[.24, 2.24, .13], [.06, 2.32, .16], [-.13, 2.25, .13]]) P.body.ball(r, [0, y, z], [.07, s, s]);
+    P.body.add(cone(.14, .3, 4), '#ffa61a', [0, 1.8, .52], { r: [Math.PI / 2 + .12, 0, 0], s: [1.3, 1, .7] }); P.body.add(cone(.1, .2, 4), '#e8860a', [0, 1.7, .46], { r: [Math.PI / 2 + .45, 0, 0], s: [1.2, 1, .5] }); for (const k of [-1, 1]) P.body.ball(r, [k * .06, 1.58, .46], [.06, .12, .05]);
+    const e = { x: 0, y: 1.97, z: .36, gap: .16 }; for (const [k, s, dx, dy] of [[-1, .17, .05, -.04], [1, .12, -.03, .04]]) { P.body.ball('#ffffff', [k * .16, 1.98, .37], [s, s, s * .5]); P.body.ball('#17131f', [k * .16 + dx, 1.98 + dy, .37 + s * .4], s * .34); P.body.add(ring(s * .97, .018, 24), '#17131f', [k * .16, 1.98, .375]); } // um olho de cada tamanho
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.ball(w, [k * .1, -.24, 0], [.1, .34, .23], { r: [0, 0, k * .3] }); for (const j of [-1, 0, 1]) A.ball('#f1e9d6', [k * .2, -.5 + Math.abs(j) * .05, j * .12], [.06, .15, .08], { r: [0, 0, k * .3] }); }
+    for (const L of [P.legL, P.legR]) { L.limb('#ffa61a', [0, 0, 0], [0, -.5, 0], .055); L.ball('#ffa61a', [0, -.5, 0], .07); for (const q of [-.55, 0, .55]) L.limb('#ffa61a', [0, -.56, 0], [Math.sin(q) * .3, -.57, Math.cos(q) * .3], .05, .035); L.limb('#ffa61a', [0, -.56, 0], [0, -.57, -.17], .05, .03); }
+    return { arm: [.52, 1.36], leg: .22, hat: { x: 0, y: 2.24, r: .38, z: .06 }, eye: e };
+  },
+  function panda(P, skin) {
+    const w = '#fbfaf8', d = '#241f2c', n = '#22e6c8', m = '#8b4dff';
+    P.body.ball(w, [0, .92, 0], [.42, .38, .37]); P.body.limb(m, [0, .98, 0], [0, 1.2, 0], .41, .34); P.body.add(ring(.41, .035), n, [0, .9, 0], { r: [Math.PI / 2, 0, 0] }); P.body.add(box(.34, .2, .05, .08), d, [0, 1.12, .385]); P.body.add(box(.1, .03, .04, .01), '#ffffff', [-.09, 1.12, .415]); P.body.add(box(.03, .1, .04, .01), '#ffffff', [-.09, 1.12, .415]); P.body.ball('#ff4b7a', [.07, 1.1, .41], .025); P.body.ball(n, [.12, 1.15, .41], .025); P.body.ball(d, [0, .84, -.4], .1);
+    P.head.ball(w, [0, .42, 0], [.6, .5, .52]); for (const k of [-1, 1]) { P.head.ball(d, [k * .43, .82, -.04], [.18, .18, .11]); P.head.ball(d, [k * .23, .45, .4], [.17, .2, .11], { r: [0, 0, k * -.5] }); } P.head.ball(w, [0, .25, .43], [.2, .15, .13]); P.head.ball(d, [0, .32, .56], [.075, .05, .04]);
+    const e = { x: 0, y: .48, z: .485, gap: .22 }; eyes(P.head, e, { r: .1, brow: null }); mouth(P.head, 0, .18, .5, .1, .06);
+    if (SLOT[skin] !== 'head') { P.head.add(new T.TorusGeometry(.63, .06, 8, 28, Math.PI), d, [0, .42, 0]); for (const k of [-1, 1]) { P.head.add(cyl(.2, .2, .16), d, [k * .63, .42, 0], { r: [0, 0, Math.PI / 2] }); P.head.add(ring(.14, .03), n, [k * .72, .42, 0], { r: [0, Math.PI / 2, 0], glow: true }); } P.head.limb(d, [-.62, .3, .1], [-.36, .1, .5], .025); P.head.ball(n, [-.34, .1, .52], .05, { glow: true }); }
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.limb(m, [0, 0, 0], [k * .12, -.12, 0], .14, .13); A.limb(d, [k * .12, -.12, 0], [k * .22, -.38, .06], .12); fist(A, d, k * .22, -.5, .1, n, .16); }
+    for (const L of [P.legL, P.legR]) { L.limb(d, [0, .05, 0], [0, -.34, 0], .15); shoe(L, m, '#ffffff', n); }
+    return { arm: [.36, 1.22], leg: .2, neck: 1.36, hat: { x: 0, y: .88, r: .48 }, eye: e };
+  },
+  function frog(P, skin) {
+    const c = '#8fdc1f', l = '#f2f7b8', j = '#e8202c', y = '#ffc21a';
+    P.body.limb(j, [0, .86, 0], [0, 1.16, 0], .37, .33); P.body.add(box(.05, .5, .04, .01), '#ffffff', [0, 1.04, .37]); for (const k of [-1, 1]) P.body.add(box(.05, .46, .3, .02), '#ffffff', [k * .335, 1.04, 0]); P.body.add(ring(.3, .07), '#b8141f', [0, 1.36, 0], { r: [Math.PI / 2, 0, 0] });
+    for (let i = 0; i < 22; i++) { const q = i / 22 * 6.283, f = (1 + Math.cos(q)) / 2; P.body.add(ring(.055, .021, 10), y, [Math.sin(q) * .36, 1.34 - f * .24, Math.cos(q) * (.33 + f * .08)], { r: [i % 2 ? Math.PI / 2 : .2, q + Math.PI / 2, 0] }); } P.body.add(cyl(.12, .12, .05, 20), y, [0, 1.0, .42], { r: [Math.PI / 2, 0, 0] });
+    P.head.ball(c, [0, .34, 0], [.68, .4, .52]); P.head.ball(l, [0, .2, .1], [.56, .26, .45]); for (const k of [-1, 1]) { P.head.ball(c, [k * .34, .68, .08], [.23, .23, .22]); P.head.ball('#5fa80f', [k * .07, .46, .5], [.025, .02, .02]); }
+    P.head.ball('#6b1220', [0, .27, .43], [.42, .07, .12]); P.head.add(box(.17, .07, .04, .02), y, [.13, .3, .545], { r: [0, .2, 0] }); // dente de ouro
+    const e = { x: 0, y: .7, z: .25, gap: .34 }; eyes(P.head, e, { r: .16, brow: null }); for (const k of [-1, 1]) P.head.ball(c, [k * .34, .79, .25], [.18, .08, .11]);
+    if (!SLOT[skin]) { for (const k of [-1, 1]) { P.head.add(box(.36, .22, .06, .05), '#17131f', [k * .34, .66, .36]); P.head.add(box(.4, .05, .07, .02), y, [k * .34, .77, .365]); } P.head.add(box(.32, .05, .06, .02), y, [0, .74, .36]); }
+    for (const k of [-1, 1]) { const A = k < 0 ? P.armL : P.armR; A.limb(j, [0, 0, 0], [k * .2, -.22, 0], .12); A.limb(j, [k * .2, -.22, 0], [k * .22, -.36, .08], .12); A.add(ring(.1, .03), '#ffffff', [k * .22, -.38, .08], { r: [Math.PI / 2, 0, 0] }); fist(A, c, k * .22, -.52, .12, null, .16); }
+    for (const L of [P.legL, P.legR]) { L.limb(j, [0, .05, 0], [0, -.32, 0], .15); L.add(box(.04, .36, .2, .01), '#ffffff', [.14, -.14, 0]); shoe(L, '#ffffff', j, y); }
+    return { arm: [.35, 1.22], leg: .2, neck: 1.36, hat: { x: 0, y: .84, r: .46, z: -.04 }, eye: e };
+  },
 ];
 
 const cache = new Map();
@@ -226,7 +310,7 @@ function plan(kind, skin) {
   if (!cache.has(key)) {
     const P = Object.fromEntries(['body', 'head', 'armL', 'armR', 'legL', 'legR'].map(k => [k, new Part(TINTS[skin])]));
     const info = BUILD[kind](P, skin), top = info.neck ? P.head : P.body;
-    if (skin) { hat(top, skin, info.hat); eyewear(top, skin, info.eye); wings(P.body, skin, info.arm[1] - .08, [-.42, -.5, -.3, -.33, -.55][kind]); }
+    if (skin) { hat(top, skin, info.hat); eyewear(top, skin, info.eye); wings(P.body, skin, info.arm[1] - .08, [-.42, -.5, -.3, -.33, -.55, -.42, -.48, -.5, -.55, -.55, -.38, -.38][kind]); }
     cache.set(key, { info, ...Object.fromEntries(Object.entries(P).map(([k, p]) => [k, p.build()])) });
   }
   return cache.get(key);
@@ -244,8 +328,8 @@ export class Hero {
     const joint = (built, x, y) => { const g = new T.Group(); g.position.set(x, y, 0); g.add(meshOf(built, mat)); return g; };
     this.armL = joint(b.armL, -i.arm[0], i.arm[1]); this.armR = joint(b.armR, i.arm[0], i.arm[1]); this.body.add(this.armL, this.armR);
     this.legL = joint(b.legL, -i.leg, .62); this.legR = joint(b.legR, i.leg, .62); this.spin.add(this.legL, this.legR);
-    if (skin === 15) { cape ??= [capeGeo(), new T.MeshStandardMaterial({ color: '#e8202c', side: T.DoubleSide, roughness: .7 })]; this.cape = new T.Mesh(...cape); this.cape.castShadow = true; this.cape.position.set(0, i.arm[1] + .14, [-.4, -.46, -.27, -.3, -.5][this.kind]); this.body.add(this.cape); }
-    if (skin === 16) { const h = i.hat, m = new T.Mesh(BALL, GLASS), big = [.62, .72, .86, .82, .68][this.kind]; m.scale.setScalar(big); m.position.set(h.x, h.y - [.4, .5, .4, .42, .42][this.kind], 0); (i.neck ? this.head : this.body).add(m); }
+    if (skin === 15) { cape ??= [capeGeo(), new T.MeshStandardMaterial({ color: '#e8202c', side: T.DoubleSide, roughness: .7 })]; this.cape = new T.Mesh(...cape); this.cape.castShadow = true; this.cape.position.set(0, i.arm[1] + .14, [-.4, -.46, -.27, -.3, -.5, -.4, -.46, -.46, -.5, -.52, -.36, -.36][this.kind]); this.body.add(this.cape); }
+    if (skin === 16) { const h = i.hat, m = new T.Mesh(BALL, GLASS), big = [.62, .72, .86, .82, .68, .86, .95, .74, .86, .66, .86, .9][this.kind]; m.scale.setScalar(big); m.position.set(h.x, h.y - [.4, .5, .4, .42, .42, .4, .42, .45, .55, .42, .42, .36][this.kind], 0); (i.neck ? this.head : this.body).add(m); }
     dizzy ??= new Part().add(new T.IcosahedronGeometry(.1, 0), '#ffe14a', [.55, 0, 0], { glow: true }).add(new T.IcosahedronGeometry(.1, 0), '#ffe14a', [-.3, 0, .46], { glow: true }).add(new T.IcosahedronGeometry(.1, 0), '#ffe14a', [-.3, 0, -.46], { glow: true }).build();
     this.stars = meshOf(dizzy); this.stars.visible = false; this.root.add(this.stars);
     this.phase = Math.random() * 6; this.t = this.phase; this.y = 0;
@@ -254,7 +338,7 @@ export class Hero {
   // mode: idle | run | jump | win | ko | pound | hold | throw
   pose(dt, mode = 'idle', { speed = 1, k = 0 } = {}) {
     this.t += dt; const t = this.t, S = Math.sin, a = { lx: 0, rx: 0, la: [0, 0, -.12], ra: [0, 0, .12], bx: 0, bz: 0, by: 0, y: 0, sq: 1, hx: 0, hy: 0, spinX: 0, spinY: 0 };
-    if (mode === 'idle') { const f = [5, 3, 2.5, 4, 2][this.kind]; a.sq = 1 + S(t * f) * .025; a.bz = S(t * f / 2) * .04; a.la = [S(t * f) * .08, 0, -.15]; a.ra = [-S(t * f) * .08, 0, .15]; a.hy = S(t * .9) * .25; if (this.kind === 1) { a.la = [-1.25, 0, .25]; a.ra = [-1.25 + S(t * 6) * .12, 0, -.25]; } }
+    if (mode === 'idle') { const f = [5, 3, 2.5, 4, 2, 1.4, 3.4, 2.6, 5, 7, 3, 3.6][this.kind]; a.sq = 1 + S(t * f) * .025; a.bz = S(t * f / 2) * .04; a.la = [S(t * f) * .08, 0, -.15]; a.ra = [-S(t * f) * .08, 0, .15]; a.hy = S(t * .9) * .25; if (this.kind === 1) { a.la = [-1.25, 0, .25]; a.ra = [-1.25 + S(t * 6) * .12, 0, -.25]; } }
     if (mode === 'run') { const w = S(t * 15 * speed); a.lx = w * .95; a.rx = -w * .95; a.la = [-w * 1.1, 0, -.2]; a.ra = [w * 1.1, 0, .2]; a.bx = .16; a.y = Math.abs(S(t * 15 * speed)) * .1; if (this.kind === 4) a.bz = w * .16; }
     if (mode === 'drive') { a.lx = a.rx = -1.45; a.la = [-1.15 - k * .25, 0, .28]; a.ra = [-1.15 + k * .25, 0, -.28]; a.bz = -k * .16; a.y = -.12; a.hy = -k * .4; }
     if (mode === 'jump') { a.lx = -.7; a.rx = .4; a.la = [-.3, 0, -2.2]; a.ra = [-.3, 0, 2.2]; a.sq = 1.06; }
@@ -270,6 +354,13 @@ export class Hero {
       if (this.kind === 2) { a.y = .1; a.la = [t * 9, 0, -.6]; a.ra = [-t * 9, 0, .6]; a.hy = S(t * 5) * .9; } // hélices
       if (this.kind === 3) { const c = (t * .9) % 1; a.y = S(Math.min(1, c * 1.6) * Math.PI) * 1.3; a.spinX = -Math.min(1, c * 1.6) * Math.PI * 2; } // mortal
       if (this.kind === 4) { a.y = 0; a.sq = 1; a.bz = S(t * 5) * .22; a.la = [0, 0, -.9 - S(t * 5) * .5]; a.ra = [0, 0, .9 - S(t * 5) * .5]; a.lx = S(t * 5) * .4; a.rx = -a.lx; } // ginga
+      if (this.kind === 5) { a.y = 0; a.sq = 1 + S(t * 2.4) * .03; a.bz = S(t * 2.4) * .1; a.la = [-.9, 0, .75]; a.ra = [-.9, 0, -.75]; a.hx = -.12; } // medita
+      if (this.kind === 6) { a.y = Math.max(0, S(t * 8)) * .16; a.bx = -.18 + S(t * 8) * .16; a.hx = -.3 + S(t * 24) * .06; a.la = [-1.7, 0, -.5]; a.ra = [-1.7, 0, .5]; a.lx = Math.max(0, S(t * 4)) * -.8; a.rx = Math.max(0, -S(t * 4)) * -.8; } // ruge
+      if (this.kind === 7) { a.y = .12 + S(t * 4) * .1; a.sq = .94; a.bz = S(t * 3) * .3; a.la = [0, 0, -1.5 + S(t * 3) * .3]; a.ra = [0, 0, 1.5 + S(t * 3) * .3]; a.lx = -.35; a.rx = .35; } // surfa
+      if (this.kind === 8) { a.y = Math.abs(S(t * 10)) * .12; a.bx = Math.abs(S(t * 10)) * .22; a.la = [-1.3, 0, -.75]; a.ra = [-.75 + S(t * 26) * .4, 0, -.45]; a.lx = -.3; a.rx = .2; } // guitarra imaginária
+      if (this.kind === 9) { a.y = Math.abs(S(t * 9)) * .55; a.la = [0, 0, -1.3 + S(t * 34) * .8]; a.ra = [0, 0, 1.3 - S(t * 34) * .8]; a.lx = S(t * 28) * .7; a.rx = -a.lx; a.bz = S(t * 13) * .15; } // bate asas
+      if (this.kind === 10) { const w = Math.sign(S(t * 9)); a.y = 0; a.sq = 1; a.bz = w * .16; a.la = [w * .35, 0, -w * .9]; a.ra = [-w * .35, 0, -w * .9]; } // dancinha
+      if (this.kind === 11) { a.y = Math.abs(S(t * 4.5)) * 1.05; a.sq = .8 + Math.abs(S(t * 4.5)) * .32; a.lx = -1.1 * (1 - Math.abs(S(t * 4.5))); a.rx = a.lx; } // pulos de sapo
     }
     const q = 1 - Math.exp(-dt * 18), L = (o, k, v) => { o[k] += (v - o[k]) * q; };
     const free = mode === 'win' && (this.kind === 2 || this.kind === 3 || this.kind === 0);
@@ -285,4 +376,4 @@ export class Hero {
     this.stars.visible = mode === 'ko'; if (mode === 'ko') { this.stars.position.set(0, .95, -1.7); this.stars.rotation.y = t * 5; }
   }
 }
-const BUILDNECK = [0, 0, 1, 1, 0];
+const BUILDNECK = [0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1];

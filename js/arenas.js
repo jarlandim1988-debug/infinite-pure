@@ -170,7 +170,7 @@ const ARENAS = {
     st.set.add(island(11.4, 9.4, '#c4ec5c', '#b2df45')); const clouds = sky(st, [['arvore', -7.2, -5, 1.2], ['arvore', 7.3, -5, 1.3]]); st.look([0, .5, 0], [0, 1.1, 1], 11.4, 9.6);
     let crowd = null, star = null;
     return { update(g, dt) {
-      clouds(st.t); const name = HEROES[g.target].plural;
+      clouds(st.t); const { plural: name, fem } = HEROES[g.target];
       crowd ??= g.crowd.map(p => { const h = new Hero(p.kind); h.root.scale.setScalar(.66); st.set.add(h.root); return h; });
       g.crowd.forEach((p, i) => {
         const h = crowd[i], a = g.t * 1.5 + p.p, x = (p.x - 500) / 88 + Math.sin(a) * .55, z = (p.y - 700) / 100 + Math.cos(a * .8) * .4, out = Math.max(0, g.t - g.look);
@@ -178,7 +178,7 @@ const ARENAS = {
       });
       if (g.asking && !star) { star = new Hero(g.target); star.root.scale.setScalar(1.7); star.root.position.z = -2.4; st.set.add(star.root); }
       star?.pose(dt, g.done ? (g.result().failed ? 'ko' : 'win') : 'idle');
-      if (!g.asking) c.hud(`CONTE: ${name}`, '', '#ffd21f'); else c.hud(g.late ? 'DEMOROU!' : `QUANTOS ${name}?`, g.done && !g.late ? `Eram ${g.right}` : '', '#ffffff');
+      if (!g.asking) c.hud(`CONTE: ${name}`, '', '#ffd21f'); else c.hud(g.late ? 'DEMOROU!' : `${fem ? 'QUANTAS' : 'QUANTOS'} ${name}?`, g.done && !g.late ? `Eram ${g.right}` : '', '#ffffff');
       c.choices(g.asking ? g : null);
     } };
   },
@@ -311,7 +311,7 @@ ARENAS.corcerta = (st, c) => {
 ARENAS.batatinha = (st, c) => {
   const n = c.players.length, gap = 1.25, wide = Math.max(6.4, n * gap + 1.4), acts = row(st, c, gap, 4, .62, Math.PI), clouds = sky(st, [['arvore', -wide / 2 - 1.2, -4, 1.4], ['arvore', wide / 2 + 1.2, -4.4, 1.5], ['palmeira', -wide / 2 - 1.2, 1.5, 1.2], ['palmeira', wide / 2 + 1.2, 1.8, 1.2]]);
   st.set.add(island(wide, 13, '#f7d27c', '#efc465')); const line = own(new T.Mesh(new T.PlaneGeometry(wide, .45), new T.MeshBasicMaterial({ color: '#ff3d5a', toneMapped: false }))); line.rotation.x = -Math.PI / 2; line.position.set(0, .04, -4); st.set.add(line);
-  const boss = new Hero((c.me.avatar + 2) % 5), eye = own(new T.Mesh(new T.CircleGeometry(3.2, 40), new T.MeshBasicMaterial({ color: '#ff2440', transparent: true, opacity: .35, depthWrite: false, toneMapped: false }))); boss.root.scale.setScalar(1.45); boss.root.position.z = -5.7; eye.rotation.x = -Math.PI / 2; eye.position.set(0, .05, -5.4); st.set.add(boss.root, eye);
+  const boss = new Hero((c.me.avatar + 2 + c.round.n) % HEROES.length), eye = own(new T.Mesh(new T.CircleGeometry(3.2, 40), new T.MeshBasicMaterial({ color: '#ff2440', transparent: true, opacity: .35, depthWrite: false, toneMapped: false }))); boss.root.scale.setScalar(1.45); boss.root.position.z = -5.7; eye.rotation.x = -Math.PI / 2; eye.position.set(0, .05, -5.4); st.set.add(boss.root, eye);
   st.look([0, 1, -.8], [0, .8, 1], Math.max(7.4, wide), 12); let was = false;
   return { update(g, dt) {
     clouds(st.t); const see = g.watch, warn = g.warn; if (see && !was) st.shake = .25; was = see; eye.visible = see;
@@ -346,11 +346,14 @@ export function openArena(st, ctx) { st.clear(); st.sway = ctx.round.mods.includ
 
 // ---------- vitrines ----------
 export function homeScene(st, avatar, skin) {
-  st.clear(); st.set.add(island(11, 5.6, '#ff9ecb', '#ff86bb', { side: '#c92a72' })); const clouds = sky(st, [['palmeira', -5, -1.9, 1.3], ['presente', 4.9, -1.8, 1.2]]);
-  const rest = [0, 1, 2, 3, 4].filter(i => i !== avatar), list = [avatar, ...rest].map((k, i) => { const h = new Hero(k, i ? 0 : skin), x = i ? [-3.6, 3.6, -1.9, 1.9][i - 1] : 0; h.root.position.set(x, 0, i ? (i > 2 ? -1.4 : -.7) : 1); h.root.rotation.y = -x * .07; h.root.scale.setScalar(i ? 1 : 1.3); st.set.add(h.root); return h; });
+  st.clear(); st.set.add(island(11, 5.6, '#ff9ecb', '#ff86bb', { side: '#c92a72' })); const clouds = sky(st, [['palmeira', -5.2, .6, 1.2], ['presente', 4.9, 1.2, 1]]);
+  const step = island(9.6, 1.5, '#ffb8da', '#ffa3cd', { side: '#e0508f' }); step.position.set(0, 1.05, -2.1); st.set.add(step);
+  // você na frente, quatro ao lado e o resto da turma no degrau de trás
+  const rest = HEROES.map((_, i) => i).filter(i => i !== avatar), spots = [[0, 0, 1.1], [-3.7, 0, -.1], [3.7, 0, -.1], [-2, 0, -.5], [2, 0, -.5], ...[-4, -2.7, -1.35, 0, 1.35, 2.7, 4].map(x => [x, 1.05, -2.1])];
+  const list = [avatar, ...rest].map((k, i) => { const h = new Hero(k, i ? 0 : skin), [x, y, z] = spots[i]; h.root.position.set(x, y, z); h.root.rotation.y = -x * .07; h.root.scale.setScalar(i ? i > 4 ? .74 : .9 : 1.3); st.set.add(h.root); return h; });
   const rain = ['moeda', 'bomba', 'moeda', 'tomate', 'moeda'].map((k, i) => { const o = prop(k); st.set.add(o); return [o, (i - 2) * 2.3, i * 1.7]; });
-  st.look([0, 1.75, 0], [0, .2, 1], 9.4, 5.4);
-  return dt => { clouds(st.t); list.forEach((h, i) => h.pose(dt, (i === 0 && st.t % 6 < 3) || (i && (st.t + i * 2) % 9 < 1.6) ? 'win' : 'idle')); for (const [o, x, p] of rain) { const k = ((st.t * .3 + p) % 2) / 2; o.position.set(x, 6.2 - k * 9, -2.9); o.rotation.set(st.t * 2 + p, st.t * 1.5, 0); } };
+  st.look([0, 1.7, 0], [0, .2, 1], 9.8, 5.6);
+  return dt => { clouds(st.t); list.forEach((h, i) => h.pose(dt, (i === 0 && st.t % 6 < 3) || (i && (st.t + i * 2) % 9 < 1.6) ? 'win' : 'idle')); for (const [o, x, p] of rain) { const k = ((st.t * .3 + p) % 2) / 2; o.position.set(x, 6.2 - k * 9, -3.6); o.rotation.set(st.t * 2 + p, st.t * 1.5, 0); } };
 }
 export function skinScene(st, avatar, skin) {
   st.clear(); st.set.add(island(4.4, 0, '#ffe880', '#ffd84a', { round: true, side: '#d99a1f' })); const h = new Hero(avatar, skin); st.set.add(h.root); st.look([0, 1.35, 0], [0, .22, 1], 4, 3.9);

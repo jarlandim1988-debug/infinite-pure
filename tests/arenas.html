@@ -8,7 +8,7 @@ const box = document.createElement('div'); box.style = `position:fixed;left:-999
 for (const img of ['br']) flagImage(img); // caminho relativo ao site
 for (const game of Object.keys(at)) {
   if (only && !only.split(',').includes(game)) continue;
-  const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fê', 'Gabi', 'Hugo'][i], avatar: i % 5, color: i, skin: i > 4 ? i * 2 : 0 })), round = { n: 1, game, seed: 11, speed: 1, mods, track: +(q.get('pista') ?? 0) }, peers = {}; let said = '';
+  const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fê', 'Gabi', 'Hugo'][i], avatar: (i + +(q.get('de') ?? 0)) % 12, color: i, skin: i > 4 ? i * 2 : 0 })), round = { n: 1, game, seed: 11, speed: 1, mods, track: +(q.get('pista') ?? 0) }, peers = {}; let said = '';
   const tapes = game === 'batata' ? [] : players.slice(1).map((p, i) => [p.id, simulate({ ...round, slot: i + 1 }, () => ((i + 3) * .137 + Math.random() * .5) % 1).frames]);
   const g = createGame({ ...round, me: 'p0', slot: 0, slots: n }), a = openArena(st, { round, me: players[0], players, peers, hud: (m, s) => { said = m + ' ' + s; }, choices() {}, sfx: { thud() {}, tick() {} } });
   if (game === 'batata') g.bomb({ holder: 'p0', need: 4, seq: 1 });

@@ -61,7 +61,7 @@ test('posição: repassa a certa e ignora lixo', t => {
   assert.equal(pos(), 0); h.receive('p0', { type: 'pos', n, d: [1, 2] }); assert.equal(pos(), 1);
 });
 test('robôs do treino mostram movimento e terminam', t => {
-  const { h, log, tick } = make(t, 1, 10); h.add({ id: 'b', name: 'b', avatar: 9, bot: true }); assert.equal(h.rows()[1].avatar, 0);
+  const { h, log, tick } = make(t, 1, 10); h.add({ id: 'b', name: 'b', avatar: 99, bot: true }); assert.equal(h.rows()[1].avatar, 0);
   h.start(); tick(460); assert.equal(h.phase, 'end'); assert.ok(log.filter(m => m.type === 'pos' && m.id === 'b').length > 200);
 });
 test('tutorial: começa com todos prontos, ou quando o tempo acaba', t => {

@@ -106,3 +106,7 @@ Nomes de arquivos, formato das mensagens, desenho dos bonecos e ajuste fino de v
 - Com o celular em pé, a arena sobe para não ficar atrás dos botões (`reserve` em `js/app.js`).
 - 15 minigames novos: regras em `js/games2.js`, arenas e textos em `js/arenas2.js`, peças comuns em `js/kit.js`.
 - 12 skins novas (20 a 31), cada uma com sua missão. Quem já tinha a Lenda dourada continua com ela.
+
+## Versão 7: 12 personagens
+- Pedido: mais personagens. Novos: Capivara Zen, Dino Bravo, Tubarão Radical, Morango Rock, Galinha Pirada, Panda Gamer e Sapo Rapper, cada um com sua comemoração. Todos liberados desde o início e com as mesmas chances.
+- Para criar outro: um item em `HEROES`, uma função em `BUILD`, um valor nas listas por personagem de `js/heroes.js` e `BUDDIES` em `js/rules.js`.

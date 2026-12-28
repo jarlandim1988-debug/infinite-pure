@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
-let avatar = +(store.get('ip-heroi') ?? Math.floor(Math.random() * 5));
+let avatar = +(store.get('ip-heroi') ?? Math.floor(Math.random() * HEROES.length));
 if (!HEROES[avatar]) avatar = 0;
 const stats = loadStats(store.get('ip-missoes'));
 let skin = +(store.get('ip-skin') ?? 0) || 0;
@@ -80,7 +80,8 @@ function hostSession(room, practice) {
 $('practice').onclick = () => {
   $('error').textContent = '';
   hostSession(null, true);
-  ['Zé Lata', 'Bipe', 'Parafuso'].forEach((name, i) => s.host.add({ id: 'bot' + i, name, avatar: (avatar + 1 + i) % 5, bot: true }));
+  const luck = Math.random(); // três robôs diferentes de você e entre si
+  ['Zé Lata', 'Bipe', 'Parafuso'].forEach((name, i) => s.host.add({ id: 'bot' + i, name, avatar: (avatar + 1 + Math.floor(luck * 11 + i * 4) % 11) % HEROES.length, bot: true }));
 };
 $('create').onclick = async () => {
   const mine = ++opening; $('error').textContent = ''; busy($('create'), true, 'Criando...');

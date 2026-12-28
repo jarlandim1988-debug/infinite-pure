@@ -1,7 +1,7 @@
 // Conexão direta entre aparelhos com PeerJS. Só transporte: as regras ficam no Host.
 import { makeCode } from './rules.js';
 
-const PREFIX = 'infinite-pure-v6-';
+const PREFIX = 'infinite-pure-v7-';
 const query = new URLSearchParams(location.search);
 // Só para testes na própria máquina: ?broker=9000
 const local = ['localhost', '127.0.0.1'].includes(location.hostname) && query.get('broker');

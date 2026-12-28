@@ -7,7 +7,7 @@ export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5, tutorial:
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;
 export const SKINS = 31;
-export const BUDDIES = 5;
+export const BUDDIES = 12;
 
 export function rng(seed) {
   let a = seed >>> 0;
