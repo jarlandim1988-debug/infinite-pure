@@ -39,20 +39,24 @@ const cache = {};
 export function prop(kind) { if (!cache[kind]) { const p = new Part(); MAKE[kind](p); cache[kind] = p.build(); } return meshOf(cache[kind]); }
 
 // Chão: laje arredondada com ladrilhos e pedra embaixo.
-export function island(w, d, a, b, { side = '#9a6a3c', tile = 1, round = false } = {}) {
+// Chão e troncos ficam guardados por tamanho e cor: refazer a cada rodada gastava memória da placa de vídeo.
+const kept = new Map(), once = (key, make) => { if (!kept.has(key)) kept.set(key, make()); return meshOf(kept.get(key)); };
+export const island = (w, d, a, b, { side = '#9a6a3c', tile = 1, round = false } = {}) => once(['chao', w, d, a, b, side, tile, round].join(), () => buildIsland(w, d, a, b, side, tile, round));
+function buildIsland(w, d, a, b, side, tile, round) {
   const p = new Part();
-  if (round) { p.add(cyl(w / 2, w / 2, .3, 48), a, [0, -.15, 0]).add(cyl(w / 2 * .98, w / 2 * .6, 1.4, 48), side, [0, -1, 0]).add(ring(w / 2 - .12, .1, 56), b, [0, 0, 0], { r: [H, 0, 0] }).add(cyl(w * .3, w * .3, .04, 48), b, [0, 0, 0]); return meshOf(p.build()); }
+  if (round) { p.add(cyl(w / 2, w / 2, .3, 48), a, [0, -.15, 0]).add(cyl(w / 2 * .98, w / 2 * .6, 1.4, 48), side, [0, -1, 0]).add(ring(w / 2 - .12, .1, 56), b, [0, 0, 0], { r: [H, 0, 0] }).add(cyl(w * .3, w * .3, .04, 48), b, [0, 0, 0]); return p.build(); }
   p.add(box(w + .5, .5, d + .5, .2), a, [0, -.26, 0]).add(box(w + .1, 1, d + .1, .3), side, [0, -.95, 0]);
   const nx = Math.max(1, Math.round(w / tile)), nz = Math.max(1, Math.round(d / tile)), g = new T.BoxGeometry(w / nx, .03, d / nz);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if ((i + j) % 2) p.add(g, b, [(i + .5) * w / nx - w / 2, 0, (j + .5) * d / nz - d / 2]);
-  return meshOf(p.build());
+  return p.build();
 }
-export function log(len, r) {
+export const log = (len, r) => once(['tronco', len, r].join(), () => buildLog(len, r));
+function buildLog(len, r) {
   const p = new Part().add(cyl(r, r, len, 18), '#a8703d', [0, 0, 0], { r: [0, 0, H] });
   for (const k of [-1, 1]) p.add(cyl(r * .86, r * .86, .05, 18), '#f0cf98', [k * len / 2, 0, 0], { r: [0, 0, H] }).add(ring(r * .5, r * .06), '#c99a5c', [k * (len / 2 + .03), 0, 0], { r: [0, H, 0] });
   for (let i = 0; i < 6; i++) { const q = i / 6 * 6.28; p.add(box(len * .96, .05, .07, .02), '#7d4f28', [0, Math.cos(q) * r, Math.sin(q) * r], { r: [q, 0, 0] }); }
   for (let x = -len / 2 + 1; x < len / 2; x += 2) p.add(cyl(r * 1.05, r * 1.05, .25, 18), '#ff3d5a', [x, 0, 0], { r: [0, 0, H] });
-  return meshOf(p.build());
+  return p.build();
 }
 export function fence(len, h) {
   const p = new Part().add(box(len, h * .3, .16), '#ffffff', [0, h * .28, 0]).add(box(len, h * .25, .14), '#ff3d5a', [0, -h * .15, 0]);

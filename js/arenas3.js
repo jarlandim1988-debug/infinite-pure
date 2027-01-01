@@ -92,7 +92,7 @@ export function installBrawl({ sky, movers, ease, own, disc, X, Z, PUSH }) {
           }
           for (let i = 0; i <= 12; i++) for (const j of [0, 1]) floor.add(new T.BoxGeometry(W / 13, .03, .34), (i + j) % 2 ? '#1c1230' : '#ffffff', [(i - 6) * W / 13, .015, -goal - j * .34]);
           for (const k of [-1, 1]) { floor.add(cyl(.2, .24, 4.4, 16), '#ff3d8b', [k * (W / 2 + .1), 2.2, -goal]); floor.add(cyl(.2, .24, 3.4, 16), '#38b6ff', [k * (W / 2 + .1), 1.7, -1.9]); } floor.add(box(W + .9, .9, .4, .12), '#ffd21f', [0, 4.3, -goal]); floor.add(box(W + .9, .6, .34, .1), '#ffffff', [0, 3.3, -1.9]);
-          st.set.add(meshOf(floor.build())); const l = label('CHEGADA', '#ffffff', .95); l.position.set(0, 4.32, -goal + .4); l.material.depthTest = true; st.set.add(l);
+          const ground = meshOf(floor.build()); ground.traverse(o => { o.userData.geo = true; }); st.set.add(ground); const l = label('CHEGADA', '#ffffff', .95); l.position.set(0, 4.32, -goal + .4); l.material.depthTest = true; st.set.add(l);
           people.push(stands(st, { z: -goal - 4.4, w: 9, rows: 4, color: '#ff4f9e' }), stands(st, { x: -7.4, z: -4, w: 7, rows: 3, turn: H, color: '#3dbdff' }), stands(st, { x: 7.4, z: -4, w: 7, rows: 3, turn: -H, color: '#ffb13d' }));
           for (let i = 0; i < 9; i++) { const q = prop('nuvem'), k = i % 2 ? 1 : -1; q.position.set(k * (9 + i % 3 * 3), -2 + (i * 7 % 5), -4 - i * 5.6); q.scale.setScalar(1.3); q.traverse(o => { o.castShadow = false; }); st.set.add(q); const t = prop(i % 3 ? 'palmeira' : 'presente'), b = island(2.4, 2.4, '#8be05a', '#75cf46', { round: true }); b.position.set(-k * (7.2 + i % 2), -1.6, -7 - i * 5.1); t.position.copy(b.position); t.scale.setScalar(1.1); st.set.add(b, t); }
         };
