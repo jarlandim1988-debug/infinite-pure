@@ -7,7 +7,7 @@ import { actor, label, isCalm } from './stage.js';
 import { HOUSES, MAZE } from './games2.js';
 import { INKS } from './words.js';
 
-export function install({ sky, row, field, data, ease, own, disc, X, Z, board, MOVE, PRESS }) {
+export function install({ sky, row, field, data, ease, own, disc, X, Z, board, MOVE, PUSH, PRESS }) {
   const one = (n, a, b) => `${n} ${n === 1 ? a : b}`, ASK = { pc: [['1 2 3 4', 'escolher'], ['Clique', 'na resposta']], cel: [['Toque', 'na resposta']] };
   const colored = (geo, color, rough = .5) => { const m = own(new T.Mesh(geo, new T.MeshStandardMaterial({ color, roughness: rough }))); m.castShadow = m.receiveShadow = true; return m; };
   const scored = (g, c, unit = '') => c.hud(String(g.found), g.found < g.need ? `mínimo ${g.need}` : unit || 'continua!', g.found >= g.need ? '#2fe04f' : '#ffffff');
@@ -18,20 +18,20 @@ export function install({ sky, row, field, data, ease, own, disc, X, Z, board, M
   const HUES = ['#ff5a6e', '#ffa53d', '#ffd93d', '#5fd96a', '#3dbdff', '#9a7bff', '#ff86d0'];
 
   const G = {
-    bolas: { name: 'Bolas malucas!', hint: 'Fuja das bolas gigantes', bg: '#ff6fae', sky: '#ffd3e6', goal: 'Não seja atropelado até o tempo acabar.', tip: 'As bolas vêm dos quatro lados. O círculo piscando na borda mostra por onde a próxima entra.', keys: MOVE, touch: ['anda'], ok: () => 'Sobreviveu', bad: 'Atropelado',
+    bolas: { name: 'Bolas malucas!', hint: 'Fuja das bolas gigantes', bg: '#ff6fae', sky: '#ffd3e6', goal: 'Seja o último a ser atropelado.', tip: 'As bolas vêm dos quatro lados. O círculo piscando mostra por onde a próxima entra. Empurre os outros na frente delas!', keys: PUSH, touch: ['anda', 'EMPURRAR'], ok: () => 'Sobreviveu', bad: 'Atropelado',
       arena(st, c) {
-        const f = field(st, c, ['#c6a6ff', '#b592fb']), live = new Map(); return { point: f.point, update(g, dt) {
+        const f = field(st, c, ['#c6a6ff', '#b592fb']), live = new Map(); return { point: f.point, hit: f.hit, update(g, dt) {
           f.walk(g, dt, true);
           for (const b of g.balls) { const on = g.live(b); let o = live.get(b); if (!on) { if (o) { st.set.remove(o.m, o.w); live.delete(b); } continue; }
             if (!o) { o = { m: prop('bola'), w: disc(.75, '#ff2440', .75) }; o.m.scale.setScalar(b.r / 100); const e = [[0, b.lane], [1000, b.lane], [b.lane, 0], [b.lane, 760]][b.dir]; o.w.position.set(X(e[0]), .05, Z(e[1])); st.set.add(o.m, o.w); live.set(b, o); }
-            const [x, y] = g.at(b); o.m.position.set(X(x), b.r / 100, Z(y)); const r = (g.t - b.t) * g.v / b.r; if (b.dir < 2) o.m.rotation.set(0, 0, b.dir ? r : -r); else o.m.rotation.set(b.dir === 2 ? r : -r, 0, 0); o.w.visible = (g.t - b.t) * g.v < 330 && (isCalm() || Math.sin(st.t * 22) > -.3); }
+            const [x, y] = g.at(b); o.m.position.set(X(x), b.r / 100, Z(y)); const r = (g.t - b.t) * b.v / b.r; if (b.dir < 2) o.m.rotation.set(0, 0, b.dir ? r : -r); else o.m.rotation.set(b.dir === 2 ? r : -r, 0, 0); o.w.visible = (g.t - b.t) * b.v < 330 && (isCalm() || Math.sin(st.t * 22) > -.3); }
           c.hud(g.dead ? 'ATROPELADO!' : '', '', '#ff4b4b');
         } }; } },
-    entrega: { name: 'Entrega rápida!', hint: 'Leve os presentes para a casa certa', bg: '#3fb8f0', sky: '#cdf0ff', goal: 'Faça mais entregas que os outros.', tip: 'Pegue o presente com a seta e leve até a casa com a seta. Precisa de 3 entregas.', keys: MOVE, touch: ['anda'], tally: 2, ok: s => one(s, 'entrega', 'entregas'), bad: 'Entregou pouco',
+    entrega: { name: 'Entrega rápida!', hint: 'Leve os presentes para a casa certa', bg: '#3fb8f0', sky: '#cdf0ff', goal: 'Faça mais entregas que os outros.', tip: 'Leve o presente até a casa com a seta. Um empurrão faz qualquer um derrubar o presente! Precisa de 3.', keys: PUSH, touch: ['anda', 'EMPURRAR'], tally: 4, ok: s => one(s, 'entrega', 'entregas'), bad: 'Entregou pouco',
       arena(st, c) {
         const f = field(st, c, ['#e9f7ff', '#d3ecfb']), homes = HOUSES.map(([x, y]) => { const h = prop('casa'); h.position.set(X(x) * 1.03, 0, Z(y) * 1.03); h.scale.setScalar(.95); st.set.add(h); return h; }), gift = prop('presente'), arrow = prop('seta'); gift.scale.setScalar(.75); arrow.scale.setScalar(1.7); st.set.add(gift, arrow); for (const h of f.acts) { h.gift = prop('presente'); h.gift.scale.setScalar(.9); h.gift.position.y = 2.7; h.gift.visible = false; h.root.add(h.gift); } let n = 0;
-        return { point: f.point, update(g, dt) {
-          f.walk(g, dt, false); for (const h of f.acts) { const on = !!data(c, h, g)?.[3]; h.gift.visible = on; h.tag.visible = !on; }
+        return { point: f.point, hit: f.hit, update(g, dt) {
+          f.walk(g, dt, false); for (const h of f.acts) { const on = !!data(c, h, g)?.[5]; h.gift.visible = on; h.tag.visible = !on; }
           const j = g.job; gift.visible = !g.carry && !g.done; gift.position.set(X(j.x), .1 + Math.abs(Math.sin(st.t * 5)) * .25, Z(j.y)); const to = g.carry ? homes[j.house].position : gift.position; arrow.position.set(to.x, (g.carry ? 3.1 : 1.9) + Math.sin(st.t * 7) * .18, to.z); arrow.rotation.y = st.t * 3; arrow.visible = !g.done;
           if (g.n > n) { n = g.n; const p = f.acts.find(h => h.p.id === c.me.id)?.root.position; if (p) st.burst(p.x, 1.6, p.z, ['#ff5a8a', '#ffd21f', '#ffffff'], 18); } homes.forEach((h, i) => { const k = g.carry && i === j.house ? 1 + Math.sin(st.t * 8) * .05 : 1; h.scale.setScalar(.95 * k); });
           c.hud(String(g.n), g.n < g.need ? `mínimo ${g.need}` : 'continua!', g.n >= g.need ? '#2fe04f' : '#ffffff');
@@ -39,18 +39,18 @@ export function install({ sky, row, field, data, ease, own, disc, X, Z, board, M
     labirinto: { name: 'Labirinto!', hint: 'Ache a saída', bg: '#3b9d5a', sky: '#c8f0c0', goal: 'Seja o primeiro a sair do labirinto.', tip: 'A saída é o portal dourado. Quem não sair a tempo fica com 0.', keys: MOVE, touch: ['anda'], ok: s => `Saiu em ${(1000 - s).toFixed(1).replace('.', ',')} s`, bad: 'Ficou perdido',
       arena(st, c) {
         const f = field(st, c, ['#f3e2b3', '#ead6a0']); st.look([0, .2, 0], [0, 2.1, 1], 10.8, 8.6); let gate = null; for (const h of f.acts) h.root.scale.setScalar(.46);
-        return { point: f.point, update(g, dt) {
+        return { point: f.point, hit: f.hit, update(g, dt) {
           if (!gate) { const p = new Part(); for (const [a, b, d, e] of g.walls) p.add(new T.RoundedBoxGeometry((d - a) / 100, .75, (e - b) / 100, 2, .06), '#4caf50', [X((a + d) / 2), .37, Z((b + e) / 2)]); st.set.add(meshOf(p.build())); gate = colored(new T.TorusGeometry(.52, .13, 12, 32), '#ffc21a', .25); gate.material.emissive.set('#a86a00'); const [x, y] = g.center(g.exit); gate.position.set(X(x), .75, Z(y)); const d = disc(.5, '#ffe95a', .8); d.position.set(X(x), .05, Z(y)); st.set.add(gate, d); for (const h of f.acts) { h.root.position.x = X(1000 / MAZE.c / 2); h.root.position.z = Z(g.p.y); } }
-          f.walk(g, dt, false); gate.rotation.y += dt * 2; for (const h of f.acts) if (data(c, h, g)?.[3] && !h.out) { h.out = true; st.burst(gate.position.x, 1, gate.position.z, ['#ffd21f', '#ffffff'], 20); } else if (h.out) h.pose(dt, 'win');
+          f.walk(g, dt, false); gate.rotation.y += dt * 2; for (const h of f.acts) if (data(c, h, g)?.[3] === 4 && !h.out) { h.out = true; st.burst(gate.position.x, 1, gate.position.z, ['#ffd21f', '#ffffff'], 20); } else if (h.out) h.pose(dt, 'win');
           c.hud(g.finish != null ? 'SAIU!' : '', '', '#2fe04f');
         } }; } },
-    voa: { name: 'Voa!', hint: 'Aperte para subir', bg: '#5aa9ff', sky: '#dff1ff', goal: 'Passe por todos os canos sem bater.', tip: 'Cada toque dá um impulso. Toques curtos e calmos funcionam melhor.', keys: PRESS('subir', 'Botão VOAR'), touch: ['VOAR'], ok: () => 'Voou até o fim', bad: 'Bateu',
+    voa: { name: 'Voa!', hint: 'Aperte para subir', bg: '#5aa9ff', sky: '#dff1ff', goal: 'Seja o último voando.', tip: 'Cada toque dá um impulso. Toques curtos e calmos funcionam melhor.', keys: PRESS('subir', 'Botão VOAR'), touch: ['VOAR'], ok: () => 'Voou até o fim', bad: 'Bateu',
       arena(st, c) {
         const acts = c.players.map((p, i) => { const h = actor(p, c.me.id, .52); h.mine = p.id === c.me.id; h.root.position.set(-2.4, 5, h.mine ? .4 : -.6 - i * .35); h.root.rotation.y = .9; h.ring.visible = false; if (!h.mine) h.tag.visible = false; st.set.add(h.root); return h; }), sea = colored(new T.BoxGeometry(60, 2, 14), '#2f86e8', .3), live = new Map(); sea.position.y = -1.1; st.set.add(sea); const clouds = sky(st); st.look([0, 4.9, 0], [0, .1, 1], 9.4, 10.6);
         const pipe = (a, b, up) => { const g = new T.Group(), h = b - a, body = colored(new T.CylinderGeometry(.62, .62, h, 24), '#3ecf5a'), lip = colored(new T.CylinderGeometry(.8, .8, .5, 24), '#2fb04a'); body.position.y = (a + b) / 2; lip.position.y = up ? b - .25 : a + .25; g.add(body, lip); return g; };
         return { update(g, dt) {
           clouds(st.t);
-          for (const b of g.gates) { const x = (g.bx(b) - 500) / 100, on = g.t >= b.t && x > -9; let o = live.get(b); if (!on) { if (o) { st.set.remove(o); live.delete(b); } continue; } if (!o) { o = new T.Group(); o.add(pipe(-.5, (b.mid - g.gap) / 100, true), pipe((b.mid + g.gap) / 100, 12, false)); st.set.add(o); live.set(b, o); } o.position.x = x; }
+          for (const b of g.gates) { const x = (g.bx(b) - 500) / 100, on = g.t >= b.t && x > -9; let o = live.get(b); if (!on) { if (o) { st.set.remove(o); live.delete(b); } continue; } if (!o) { o = new T.Group(); o.add(pipe(-.5, (b.mid - b.gap) / 100, true), pipe((b.mid + b.gap) / 100, 12, false)); st.set.add(o); live.set(b, o); } o.position.x = x; }
           for (const h of acts) { const d = data(c, h, g), dead = d?.[1], y = (d ? d[0] : 520) / 100 - .75; if (dead) { if (!h.dead) { h.dead = true; st.burst(-2.4, y + .7, 0, ['#ffffff', '#ffd21f'], 14); } h.root.position.y -= dt * 9; h.root.visible = h.root.position.y > -2; } else { const dy = y - h.root.position.y; h.root.position.y += dy * (h.mine ? 1 : ease(dt, 14)); h.root.rotation.z = Math.max(-.5, Math.min(.5, h.mine ? g.vy / 1400 : dy)); if (h.mine && g.vy > 350) st.burst(-2.6, y, .3, ['#ffffff', '#cfeaff'], 1, 1); } h.pose(dt, dead ? 'ko' : 'jump'); }
           c.hud(g.dead ? 'BATEU!' : '', '', '#ff4b4b');
         } }; } },
@@ -67,7 +67,7 @@ export function install({ sky, row, field, data, ease, own, disc, X, Z, board, M
           for (const h of side) { const d = c.peers[h.p.id]; while (d && h.n < d[0]) { const m = block(1.25, h.n); m.position.set(h.x, H * (h.n + .5), -2); st.set.add(m); h.n++; } h.root.position.y += (h.n * H - h.root.position.y) * ease(dt, 9); h.pose(dt, d?.[1] ? 'ko' : 'idle'); }
           me.pose(dt, g.fell ? 'ko' : g.wait > 0 && g.floors.at(-1).good ? 'win' : 'idle'); const y = Math.max(1.9, g.high * H + .9); st.view.at = [0, st.view.at[1] + (y - st.view.at[1]) * ease(dt, 4), 0]; c.hud(g.fell ? 'CAIU!' : String(g.high), g.high < g.need ? `mínimo ${g.need}` : 'continua!', g.fell ? '#ff4b4b' : g.high >= g.need ? '#2fe04f' : '#ffffff');
         }, init: st.look([0, 1.9, 0], [0, .22, 1], 8.4, 7.4) }; } },
-    giragira: { name: 'Gira-gira!', hint: 'Pule a barra que gira', bg: '#ff9d2e', sky: '#ffe9b8', goal: 'Fique de pé até o tempo acabar.', tip: 'A barra tem dois lados e vai acelerando. Pule quando ela chegar perto de você.', keys: PRESS('pular', 'Botão PULAR'), touch: ['PULAR'], ok: () => 'Ficou de pé', bad: 'Levou uma rasteira',
+    giragira: { name: 'Gira-gira!', hint: 'Pule a barra que gira', bg: '#ff9d2e', sky: '#ffe9b8', goal: 'Seja o último de pé.', tip: 'A barra tem dois lados e vai acelerando. Pule quando ela chegar perto de você.', keys: PRESS('pular', 'Botão PULAR'), touch: ['PULAR'], ok: () => 'Ficou de pé', bad: 'Levou uma rasteira',
       arena(st, c) {
         const n = c.players.length, slot = Math.max(0, c.players.findIndex(p => p.id === c.me.id)); st.set.add(island(9.2, 0, '#ff86a8', '#ffffff', { round: true, side: '#c23a66' })); const clouds = sky(st), hub = colored(new T.CylinderGeometry(.55, .7, 1.1, 28), '#5a3fd6'), bar = new T.Group(), rod = colored(new T.CylinderGeometry(.2, .2, 8.4, 18), '#ffd21f'); hub.position.y = .5; rod.rotation.z = Math.PI / 2; bar.add(rod); for (const k of [-1, 1]) for (const x of [1.6, 3]) { const r = colored(new T.CylinderGeometry(.215, .215, .45, 18), '#ff3d5a'); r.rotation.z = Math.PI / 2; r.position.x = k * x; bar.add(r); } bar.position.y = .4; st.set.add(hub, bar);
         const acts = c.players.map((p, i) => { const h = actor(p, c.me.id, .72), a = Math.PI / 2 + (i - slot) / n * Math.PI * 2; h.a = a; h.root.position.set(Math.cos(a) * 3.4, 0, Math.sin(a) * 3.4); h.root.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI * (Math.sin(a) > .5 ? 1 : 0); st.set.add(h.root); return h; }); st.look([0, .7, 0], [0, .85, 1], 9.8, 8.4);

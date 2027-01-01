@@ -1,27 +1,31 @@
 // Lógica dos minigames, sem nada de tela. O desenho 3D fica em arenas.js.
 import { rng, DURATION, BUDDIES } from './rules.js';
 import { COUNTRIES } from './flags.js';
-import { W, clamp, FIELD, movePlayer, spot, mix, choose, quiz } from './kit.js';
+import { W, clamp, FIELD, body, walk, punched, where, mix, choose, quiz } from './kit.js';
 import * as MORE from './games2.js';
+import * as BRAWL from './brawl.js';
 import { track, LAPS, HALF, WALL } from './track.js';
 
 
 // Coisas caem do céu; a sombra no chão avisa onde.
 function desvia(round) {
-  const { seed, speed, mods } = round;
-  const rand = rng(seed), big = mods.includes('gigante') ? 1.25 : 1, fall = 1.25 / speed, drops = [];
-  for (let t = 0.2; t + fall < DURATION.desvia - 0.2; t += 0.21 / speed) drops.push({ t, land: t + fall, x: 50 + rand() * (FIELD.w - 100), y: 50 + rand() * (FIELD.h - 100), kind: ['bigorna', 'piano', 'vaca'][Math.floor(rand() * 3)], r: 78 * big, turn: rand() * 6 });
+  const { seed, speed, mods } = round, rand = rng(seed), big = mods.includes('gigante') ? 1.25 : 1, drops = [], q = speed ** 0.7;
+  // começa calmo e vira um temporal
+  for (let t = 0.3; ;) {
+    const k = t / DURATION.desvia, fall = (1.35 - 0.45 * k) / q; if (t + fall > DURATION.desvia - 0.1) break;
+    drops.push({ t, fall, land: t + fall, x: 50 + rand() * (FIELD.w - 100), y: 50 + rand() * (FIELD.h - 100), kind: ['bigorna', 'piano', 'vaca'][Math.floor(rand() * 3)], r: 78 * big, turn: rand() * 6 });
+    t += (0.3 - 0.19 * k) / q;
+  }
   const g = {
-    p: spot(round), drops, fall, t: 0, done: false, dead: false,
+    p: body(round), drops, t: 0, done: false, dead: false, event: null, rivals: [], hits: [], hit: m => punched(g, m),
     update(dt, input) {
       if (g.done) return;
-      const from = g.t; g.t += dt;
-      movePlayer(g.p, input, dt, { max: 620, mods });
+      const from = g.t; g.t += dt; g.event = null;
+      walk(g, input, dt, { max: 620, mods });
       for (const d of drops) if (d.land > from && d.land <= g.t && Math.hypot(d.x - g.p.x, d.y - g.p.y) < d.r + g.p.r * 0.5) { g.dead = g.done = true; return; }
       if (g.t >= DURATION.desvia) g.done = true;
     },
-    snap: () => [Math.round(g.p.x), Math.round(g.p.y), +g.dead],
-    result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
+    snap: () => where(g), result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
   };
   return g;
 }
@@ -58,19 +62,20 @@ function naoaperta({ seed, speed, mods }) {
 }
 
 function pega(round) {
-  const { seed, speed, mods } = round;
-  const rand = rng(seed), big = mods.includes('gigante') ? 1.3 : 1, items = [];
-  for (let t = 0; t < DURATION.pega - 0.8; t += 0.38 / speed) {
-    items.push({ t, x: 60 + rand() * (FIELD.w - 120), y: 60 + rand() * (FIELD.h - 120), fake: rand() < 0.32, life: 2.3 / speed, r: 44 * big, got: 0 });
+  const { seed, speed, mods } = round, rand = rng(seed), big = mods.includes('gigante') ? 1.3 : 1, items = [];
+  for (let t = 0; t < DURATION.pega - 0.8; t += 0.36 / speed) {
+    items.push({ t, x: 60 + rand() * (FIELD.w - 120), y: 60 + rand() * (FIELD.h - 120), fake: rand() < 0.3, life: 2.4 / speed, r: 44 * big, got: 0 });
   }
   const g = {
-    p: spot(round), items, t: 0, coins: 0, done: false, event: null,
+    p: body(round), items, t: 0, coins: 0, done: false, event: null, rivals: [], hits: [],
+    // quem leva empurrão derruba uma moeda
+    hit(m) { punched(g, m); if (g.coins > 0) { g.coins--; g.lost = g.t; } },
     // Falsas demoram um instante para valer, para não surgirem em cima de você.
     live: i => g.t >= i.t && g.t < i.t + i.life && !i.got,
     update(dt, input) {
       if (g.done) return;
       g.t += dt; g.event = null;
-      movePlayer(g.p, input, dt, { max: 680, mods });
+      walk(g, input, dt, { max: 680, mods });
       for (const i of items) {
         if (!g.live(i) || (i.fake && g.t < i.t + 0.4)) continue;
         if (Math.hypot(i.x - g.p.x, i.y - g.p.y) < i.r + g.p.r) {
@@ -79,8 +84,7 @@ function pega(round) {
       }
       if (g.t >= DURATION.pega) g.done = true;
     },
-    snap: () => [Math.round(g.p.x), Math.round(g.p.y), g.coins],
-    result: () => ({ score: g.coins, failed: g.coins <= 0 }),
+    snap: () => where(g, g.coins), result: () => ({ score: g.coins, failed: g.coins <= 0 }),
   };
   return g;
 }
@@ -122,7 +126,7 @@ function batata({ me, mods }) {
 // Corrida: um toque pula. Chão em y = 960.
 function pula({ seed, speed, mods }) {
   const rand = rng(seed), big = mods.includes('gigante') ? 1.25 : 1, run = 600 * speed, air = 0.64 / speed ** 0.7, high = 290, blocks = [];
-  for (let t = 0.2; t < DURATION.pula - 1.2; t += (0.95 + rand() * 0.75) / speed) blocks.push({ t, kind: rand() < 0.5 ? 'cacto' : 'pedra', h: 95 * big, w: 80 * big });
+  for (let t = 0.2; t < DURATION.pula - 1.2; t += (0.98 + rand() * 0.72) * (1 - 0.24 * t / DURATION.pula) / speed) blocks.push({ t, kind: rand() < 0.5 ? 'cacto' : 'pedra', h: 95 * big, w: 80 * big });
   const g = {
     t: 0, done: false, dead: false, blocks, floor: 960, x: 240, r: 48 * big, y: 0, jumpAt: null, want: 0,
     bx: b => W + 80 - (g.t - b.t) * run,
@@ -155,7 +159,7 @@ function equilibra({ seed, speed, mods }) {
       g.t += dt;
       const want = input.dx || (input.x == null ? 0 : clamp((input.x - W / 2) / 260, -1, 1));
       g.push = want * sign;
-      const wind = (Math.sin(g.t * 1.7 + a) + Math.sin(g.t * 2.9 + b)) * 0.55 * speed;
+      const wind = (Math.sin(g.t * 1.7 + a) + Math.sin(g.t * 2.9 + b)) * (0.5 + 0.7 * g.t / DURATION.equilibra) * speed; // o vento aumenta
       g.v += (3 * speed * Math.sin(g.a) + wind + g.push * 6.5 * speed - g.v * 0.8) * dt;
       g.a += g.v * dt;
       if (Math.abs(g.a) > g.limit) { g.dead = g.done = true; return; }
@@ -259,23 +263,22 @@ export const TILE_COLORS = ['VERMELHO', 'AZUL', 'AMARELO', 'VERDE', 'ROXO', 'BRA
 function corcerta(round) {
   const { seed, speed, mods } = round, rand = rng(seed), waves = [];
   for (let t = 0.2, k = 0; ; k++) {
-    const show = Math.max(1.45, 3 / speed - k * 0.15), drop = t + show, target = Math.floor(rand() * 6);
+    const show = Math.max(1.15, 3 / speed - k * 0.2), drop = t + show, target = Math.floor(rand() * 6);
     if (drop + 1.1 > DURATION.corcerta) break;
-    const good = Math.max(2, 4 - Math.floor(k / 2)), tiles = mix([...Array(good).fill(target), ...Array.from({ length: 20 - good }, () => (target + 1 + Math.floor(rand() * 5)) % 6)], rand);
+    const good = Math.max(1, 4 - Math.floor(k / 2)), tiles = mix([...Array(good).fill(target), ...Array.from({ length: 20 - good }, () => (target + 1 + Math.floor(rand() * 5)) % 6)], rand);
     waves.push({ t, drop, end: drop + 1.1, target, tiles }); t = drop + 1.5;
   }
   const g = {
-    p: spot(round), t: 0, done: false, dead: false, waves,
+    p: body(round), t: 0, done: false, dead: false, waves, event: null, rivals: [], hits: [], hit: m => punched(g, m),
     get wave() { return waves.findLast(w => g.t >= w.t - 0.4) ?? waves[0]; },
     tile: (x, y) => Math.min(3, Math.max(0, Math.floor(y / FIELD.h * 4))) * 5 + Math.min(4, Math.max(0, Math.floor(x / FIELD.w * 5))),
     update(dt, input) {
       if (g.done) return;
-      g.t += dt; movePlayer(g.p, input, dt, { max: 640, mods });
-      const w = g.wave; if (g.t >= w.drop && g.t < w.end && w.tiles[g.tile(g.p.x, g.p.y)] !== w.target) { g.dead = g.done = true; return; }
+      g.t += dt; g.event = null; walk(g, input, dt, { max: 640, mods });
+      const w = g.wave; if (g.t >= w.drop && g.t < w.end && g.p.z <= 0 && w.tiles[g.tile(g.p.x, g.p.y)] !== w.target) { g.dead = g.done = true; return; }
       if (g.t >= DURATION.corcerta) g.done = true;
     },
-    snap: () => [Math.round(g.p.x), Math.round(g.p.y), +g.dead],
-    result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
+    snap: () => where(g), result: () => ({ score: Math.round(g.t * 100) / 100, failed: g.dead }),
   };
   return g;
 }
@@ -369,5 +372,11 @@ function corrida({ seed, speed, track: k = 0, slot = 0 }) {
 export const raceScore = (prog, finish) => finish != null ? { score: 1000 - finish, failed: false } : { score: Math.max(0, prog * 100), failed: prog < 0.5 };
 
 export { W, FIELD };
-const MAKERS = { ...MORE, bandeiras, contas, corcerta, batatinha, memoria, corrida, desvia, naoaperta, pega, esmaga, batata, pula, equilibra, conta, acha, mira };
+const MAKERS = { ...MORE, ...BRAWL, bandeiras, contas, corcerta, batatinha, memoria, corrida, desvia, naoaperta, pega, esmaga, batata, pula, equilibra, conta, acha, mira };
 export const createGame = round => MAKERS[round.game](round);
+// Onde estão os outros, no formato que cada jogo ao vivo espera. list: [{color, d, age, vx, vy, out}]
+export const rivals = (game, list) => list.map(({ color, d, age = 0, vx = 0, vy = 0, out }) => {
+  const a = Math.min(0.15, age);
+  return game === 'corrida' ? { color, x: d[0] / 100 + vx / 100 * a, z: d[1] / 100 + vy / 100 * a, h: d[2] / 100, prog: d[3] / 1000, state: d[4] } : { color, x: d[0] + vx * a, y: d[1] + vy * a, z: d[2], state: out ? 3 : d[3], extra: d[4] };
+});
+export const progressOf = (game, d) => (game === 'corrida' ? d[3] : d[4]) / 1000;

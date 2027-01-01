@@ -1,6 +1,8 @@
 // Robôs que jogam os minigames com reflexos parecidos com os de gente.
 import { createGame, FIELD, W } from './games.js';
 import { HOUSES } from './games2.js';
+import { LANE } from './brawl.js';
+import { PUSHY } from './rules.js';
 
 const PILOTS = {
   desvia(g, r, m) {
@@ -70,21 +72,84 @@ Object.assign(PILOTS, {
   danca(g, r, m) { const n = g.notes.find(n => !n.state); if (n !== m.n) { m.n = n; m.at = n ? n.t + (r() - 0.5) * 0.36 : 99; } if (!n || g.t < m.at) return {}; m.at = 99; const d = r() < 0.92 ? n.d : Math.floor(r() * 4); return { navX: d === 0 ? -1 : d === 3 ? 1 : 0, navY: d === 1 ? 1 : d === 2 ? -1 : 0 }; },
   crono(g, r, m) { m.at ??= g.goal + (r() + r() + r() - 1.5) * 0.85; return { presses: g.t >= m.at ? 1 : 0 }; },
 });
+// ---------- jogos de empurrão ----------
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const closest = (g, list = g.rivals ?? []) => list.filter(o => o.state < 3 && Math.abs(o.z ?? 0) < 80).sort((a, b) => gap(a, g.p) - gap(b, g.p))[0];
+Object.assign(PILOTS, {
+  empurra(g, r, m) {
+    const p = g.p, soon = g.t + 0.35, c = g.center(soon), R = g.radius(soon), far = Math.hypot(p.x - c.x, p.y - c.y), o = closest(g);
+    m.brave ??= 0.45 + r() * 0.55; m.side ??= 0;
+    if (far > R - 95 - (1 - m.brave) * 60) return { x: c.x, y: c.y }; // longe da beirada
+    if (!o) return { x: c.x, y: c.y };
+    const d = gap(o, p), ox = o.x - c.x, oy = o.y - c.y, ol = Math.hypot(ox, oy) || 1, out = ((o.x - p.x) * ox + (o.y - p.y) * oy) / (d || 1) / ol; // empurra para fora?
+    if (d < 165 && !p.wait && out > 0.15 && g.t > (m.next ?? 0)) { m.next = g.t + 0.35 + r() * 0.9; if (r() < 0.55 + 0.4 * m.brave) return { x: o.x, y: o.y, presses: 1 }; }
+    // procura ficar entre o centro e o adversário
+    if (g.t > (m.think ?? 0)) { m.think = g.t + 0.2 + r() * 0.25; m.side = (r() - 0.5) * 110; }
+    return { x: c.x + ox * 0.55 - oy / ol * m.side, y: c.y + oy * 0.55 + ox / ol * m.side };
+  },
+  chaocai(g, r, m) {
+    const p = g.p, n = g.tiles.length / 3, from = g.level * n; if (g.drop || (g.t < (m.next ?? 0) && m.to && m.level === g.level)) return m.to ?? {};
+    const o = closest(g, g.rivals.filter(o => o.extra === g.level)); if (o && gap(o, p) < 145 && !p.wait && g.t > (m.shove ?? 2)) { m.shove = g.t + 0.7 + r() * 1.5; if (r() < 0.5) return { x: o.x, y: o.y, presses: 1 }; }
+    const here = g.tile(p.x, p.y); m.level = g.level; m.calm ??= 0.3 + r() * 0.7;
+    // espera a placa começar a tremer antes de sair: gasta menos chão
+    if (here >= 0 && g.tiles[here] != null && g.t - g.tiles[here] < 0.3 * m.calm && m.to && gap(m.to, p) < 60) return m.to;
+    m.next = g.t + 0.12 + r() * 0.14; let best = -1e9;
+    for (let i = from; i < from + n; i++) {
+      if (g.gone(i)) continue; const q = g.mid(i), d = gap(q, p); if (d > 300) continue;
+      let v = -d * 0.016 - (g.tiles[i] != null ? 4 : 0) + r() * 1.2;
+      for (let j = from; j < from + n; j++) if (j !== i && g.tiles[j] == null && gap(g.mid(j), q) < 165) v += 0.5;
+      for (const o of g.rivals) if (o.state < 3 && o.extra === g.level && gap(o, q) < 120) v -= 0.8;
+      for (const k of [0.35, 0.7]) if (d > 120 && !g.solid(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k)) v -= 2.4; // tem buraco no caminho
+      if (v > best) { best = v; m.to = { x: q.x, y: q.y }; }
+    }
+    const t = m.to ?? p, hole = gap(t, p) > 110 && !g.solid(p.x + (t.x - p.x) * 0.5, p.y + (t.y - p.y) * 0.5); // investida pula buraco
+    return { ...t, presses: hole && !p.wait && r() < 0.8 ? 1 : 0 };
+  },
+  pegabomba(g, r, m) {
+    const p = g.p, inside = q => ({ x: Math.max(70, Math.min(930, q.x)), y: Math.max(70, Math.min(690, q.y)) });
+    if (g.mine) { const o = closest(g); if (!o) return {}; m.lag ??= 0.5 + r() * 0.5; return { x: o.x + (o.x - (m.ox ?? o.x)) * 4 * m.lag, y: o.y + (o.y - (m.oy ?? o.y)) * 4 * m.lag, presses: gap(o, p) < 190 && gap(o, p) > 90 && !p.wait && r() < 0.05 ? 1 : 0, ...(m.ox = o.x, m.oy = o.y, {}) }; }
+    const h = g.rivals.find(o => o.color === g.holder);
+    if (g.t > (m.next ?? 0)) {
+      m.next = g.t + 0.16 + r() * 0.2; let best = -1e9;
+      for (let i = 0; i < 12; i++) { const a = r() * 6.283, q = inside({ x: p.x + Math.cos(a) * 230, y: p.y + Math.sin(a) * 230 }); let v = -Math.hypot(q.x - 500, q.y - 380) * 0.28 + r() * 60; if (h) v += Math.min(520, gap(q, h)) - Math.max(0, 200 - gap({ x: (q.x + p.x) / 2, y: (q.y + p.y) / 2 }, h)) * 2; if (v > best) { best = v; m.to = q; } }
+    }
+    return { ...m.to, presses: h && gap(h, p) < 170 && !p.wait && r() < 0.03 ? 1 : 0 };
+  },
+  pista(g, r, m) {
+    const p = g.p, s = g.part(p.y + 50), near = (a, b, n) => Math.max(-1, Math.min(1, (a - b) / n)); m.lane ??= 330 + r() * 340; m.care ??= 0.6 + r() * 0.4;
+    let x = m.lane, go = 1, jump = 0; if (s !== m.s) { m.s = s; m.door = {}; m.lane = 330 + r() * 340; }
+    if (s?.kind === 'barras') for (const h of s.hubs) { const dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy); if (d > h.len + 60) continue; const at = Math.atan2(dy, dx), w = Math.abs(h.w); let left = Math.sign(h.w) * (at - g.arm(h)) % Math.PI; if (left < 0) left += Math.PI; if (left / w < 0.2 + 0.08 * m.care && d > 50) jump = r() < 0.35 ? 1 : 0; x = h.x < 500 ? 690 : 310; }
+    if (s?.kind === 'pistoes') { const q = s.rams.find(q => q.y > p.y - 20); if (q) { const d = q.y - p.y, eta = Math.max(0, d / 540); x = q.side < 0 ? 660 : 340; if (d < 190 && d > 60 && m.care > r() * 0.7 && [0, 0.12, 0.25].some(k => g.reach(q, g.t + eta + k) > 0.05)) go = d > 120 ? 0.25 : 0; } }
+    if (s?.kind === 'vaos') { const q = s.gaps.find(([a]) => p.y < a + 20); if (q && q[0] - p.y < 42) jump = 1; }
+    if (s?.kind === 'gelo') { x = g.bendX(s, Math.min(s.end - 1, Math.max(s.y, p.y + 95))) - p.vx * 0.12; go = Math.abs(x - p.x) > 110 ? 0.3 : 0.85; }
+    if (s?.kind === 'esteiras') x = 120 + (s.belts.indexOf(Math.max(...s.belts)) + 0.5) * LANE.half * 2 / 3;
+    if (s?.kind === 'bolas') { if (g.t > (m.look ?? 0)) { m.look = g.t + 0.22; m.free = s.lanes.map(q => ({ x: q.x, v: Math.min(...[0, 0.25, 0.5].map(k => { const d = g.ballY(s, q, g.t + k) - p.y; return d < -90 ? 700 : d; })) - Math.abs(q.x - p.x) * 0.6 })).sort((a, b) => b.v - a.v)[0].x; } x = m.free ?? x; }
+    if (s?.kind === 'portas') { const w = s.walls.find(w => w.y > p.y); if (w) { const k = s.walls.indexOf(w), open = w.open.indexOf(true); m.door[k] ??= Math.floor(r() * 4); if (p.stun && p.ky < -100 && g.t > (m.bump ?? 0)) { m.bump = g.t + 0.6; m.door[k] = (m.door[k] + 1 + Math.floor(r() * 2)) % 4; } x = 120 + 95 + (open >= 0 ? open : m.door[k]) * 190; if (w.y - p.y < 130 && Math.abs(x - p.x) > 60) go = 0; } }
+    return { dx: near(x, p.x, 50), dy: -go, presses: jump };
+  },
+});
+// Nos jogos de andar, o robô às vezes resolve empurrar quem está perto.
+function shove(g, r, m) {
+  const o = closest(g); if (!o || g.p.wait || g.t < (m.shove ?? 1.5)) return null;
+  m.shove = g.t + 0.5 + r() * 1.2; return gap(o, g.p) < 150 && r() < 0.3 ? { x: o.x, y: o.y, presses: 1 } : null;
+}
+const SHOVERS = new Set(['desvia', 'corcerta', 'bolas', 'pega', 'entrega'].filter(k => PUSHY.has(k)));
+
 const NONE = { dx: 0, dy: 0, x: null, y: null, presses: 0 };
 
-// Controle automático para a demonstração do tutorial.
-export function autopilot(round, rand = Math.random) { const m = { sign: 1 }; return g => ({ ...NONE, ...PILOTS[round.game]?.(g, rand, m) }); }
+// Controle automático: a demonstração do tutorial e os robôs ao vivo.
+export function autopilot(round, rand = Math.random) { const m = { sign: 1 }; return g => ({ ...NONE, ...((SHOVERS.has(round.game) && shove(g, rand, m)) || PILOTS[round.game]?.(g, rand, m)) }); }
 
-// Joga a rodada inteira de uma vez e devolve a gravação.
+// Joga a rodada inteira de uma vez e devolve a gravação. Sem ninguém por perto: o que ele manda volta para ele mesmo.
 export function simulate(round, rand = Math.random) {
   const g = createGame(round), m = { sign: round.mods.includes('invertido') ? -1 : 1 }, frames = [], dt = 1 / 60;
-  if (g.p) { g.p.x = 200 + rand() * 600; g.p.y = 180 + rand() * 400; }
-  let last = '', next = 0;
+  if (g.p && !['corrida', 'labirinto', 'pista', 'empurra', 'chaocai'].includes(round.game)) { g.p.x = 200 + rand() * 600; g.p.y = 180 + rand() * 400; }
+  let last = '', next = 0, k = 0;
   while (!g.done && g.t < 160) {
     let i = PILOTS[round.game](g, rand, m);
     if (m.sign < 0 && i.x != null) i = { ...i, x: FIELD.w - i.x, y: FIELD.h - i.y };
     g.update(dt, { ...NONE, ...i });
-    if (g.drop) frames.push({ t: g.t, act: g.drop });
+    for (const d of g.out?.splice(0) ?? []) g.act({ from: g.color ?? 0, mine: true, k: ++k, d });
     if (g.t >= next || g.done) { next = g.t + 0.1; const d = g.snap(); if (String(d) !== last) { last = String(d); frames.push({ t: g.t, d }); } }
   }
   return { frames, result: g.result(), at: g.t };

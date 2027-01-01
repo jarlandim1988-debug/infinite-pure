@@ -36,8 +36,8 @@ export class Stage {
   mount(el) { if (this.canvas.parentNode !== el) el.append(this.canvas); this.size = ''; }
   clear() {
     // Solta só o que foi criado para esta cena; personagens e objetos ficam guardados para reuso.
-    this.set.traverse(o => { if (o.userData.own) { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); } });
-    this.set.clear(); this.shake = 0; this.t = 0; this.sway = false; this.chase = null; for (const b of this.bits) b.life = 0;
+    this.set.traverse(o => { if (o.userData.own) { o.geometry?.dispose(); if (!o.material?.map?.userData?.keep) o.material?.map?.dispose(); o.material?.dispose(); } if (o.userData.crowd) o.dispose(); });
+    this.set.clear(); this.shake = 0; this.t = 0; this.cheer = 0; this.sway = false; this.chase = null; for (const b of this.bits) b.life = 0;
   }
   look(at, dir, w, h) { this.view = { at, dir, w, h }; }
   place() {

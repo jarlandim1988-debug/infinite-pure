@@ -1,25 +1,29 @@
 // Mais minigames. Mesma receita de games.js: estado, update, snap (o que os amigos veem) e result.
 import { rng, DURATION } from './rules.js';
-import { W, clamp, FIELD, movePlayer, spot, mix, choose, quiz } from './kit.js';
+import { W, clamp, FIELD, body, walk, punched, where, mix, choose, quiz } from './kit.js';
 import { WORDS, INKS } from './words.js';
 
 const secs = t => Math.round(t * 100) / 100;
 
 // Bolas gigantes atravessam a arena.
 export function bolas(round) {
-  const { seed, speed, mods } = round, rand = rng(seed), balls = [], v = 400 * Math.sqrt(speed);
-  for (let t = 0.3; t < DURATION.bolas - 1.2; t += (0.58 + rand() * 0.25) / Math.sqrt(speed)) { const dir = Math.floor(rand() * 4), side = dir < 2; balls.push({ t, dir, lane: 60 + rand() * ((side ? FIELD.h : FIELD.w) - 120), r: 62 + rand() * 26 }); }
+  const { seed, speed, mods } = round, rand = rng(seed), balls = [], q = Math.sqrt(speed);
+  for (let t = 0.3; t < DURATION.bolas - 1; ) {
+    const k = t / DURATION.bolas, dir = Math.floor(rand() * 4), side = dir < 2;
+    balls.push({ t, dir, v: (380 + 220 * k) * q, lane: 60 + rand() * ((side ? FIELD.h : FIELD.w) - 120), r: 62 + rand() * 26 });
+    t += (0.62 - 0.3 * k + rand() * 0.25) / q;
+  }
   const g = {
-    p: spot(round), balls, t: 0, done: false, dead: false, v,
-    at(b) { const s = -330 + (g.t - b.t) * v; return b.dir === 0 ? [s, b.lane] : b.dir === 1 ? [FIELD.w - s, b.lane] : b.dir === 2 ? [b.lane, s] : [b.lane, FIELD.h - s]; },
-    live: b => g.t >= b.t && (g.t - b.t) * v < (b.dir < 2 ? FIELD.w : FIELD.h) + 660,
+    p: body(round), balls, t: 0, done: false, dead: false, event: null, rivals: [], hits: [], hit: m => punched(g, m),
+    at(b) { const s = -330 + (g.t - b.t) * b.v; return b.dir === 0 ? [s, b.lane] : b.dir === 1 ? [FIELD.w - s, b.lane] : b.dir === 2 ? [b.lane, s] : [b.lane, FIELD.h - s]; },
+    live: b => g.t >= b.t && (g.t - b.t) * b.v < (b.dir < 2 ? FIELD.w : FIELD.h) + 660,
     update(dt, input) {
       if (g.done) return;
-      g.t += dt; movePlayer(g.p, input, dt, { max: 560, mods });
+      g.t += dt; g.event = null; walk(g, input, dt, { max: 580, mods });
       for (const b of balls) if (g.live(b)) { const [x, y] = g.at(b); if (Math.hypot(x - g.p.x, y - g.p.y) < b.r + g.p.r * 0.55) { g.dead = g.done = true; return; } }
       if (g.t >= DURATION.bolas) g.done = true;
     },
-    snap: () => [Math.round(g.p.x), Math.round(g.p.y), +g.dead], result: () => ({ score: secs(g.t), failed: g.dead }),
+    snap: () => where(g), result: () => ({ score: secs(g.t), failed: g.dead }),
   };
   return g;
 }
@@ -29,14 +33,16 @@ export const HOUSES = [[90, 90], [910, 90], [90, 670], [910, 670]];
 export function entrega(round) {
   const { seed, mods, speed } = round, rand = rng(seed), jobs = Array.from({ length: 40 }, () => ({ x: 300 + rand() * 400, y: 230 + rand() * 300, house: Math.floor(rand() * 4) }));
   const g = {
-    p: spot(round), t: 0, done: false, n: 0, carry: false, need: 3, event: null, get job() { return jobs[g.n]; },
+    p: body(round), t: 0, done: false, n: 0, carry: false, need: 3, event: null, rivals: [], hits: [], get job() { return jobs[g.n]; },
+    // quem leva empurrão derruba o presente
+    hit(m) { punched(g, m); if (g.carry) { g.carry = false; g.job.x = clamp(g.p.x + m.d[0] * 0.15, 120, 880); g.job.y = clamp(g.p.y + m.d[1] * 0.15, 120, 640); g.since = g.t; } },
     update(dt, input) {
       if (g.done) return;
-      g.t += dt; g.event = null; movePlayer(g.p, input, dt, { max: 620 * Math.sqrt(speed), mods }); const j = g.job, [hx, hy] = HOUSES[j.house];
-      if (!g.carry && Math.hypot(j.x - g.p.x, j.y - g.p.y) < 75) { g.carry = true; g.event = 'tap'; } else if (g.carry && Math.hypot(hx - g.p.x, hy - g.p.y) < 105) { g.carry = false; g.n++; g.event = 'moeda'; }
+      g.t += dt; g.event = null; walk(g, input, dt, { max: 620 * Math.sqrt(speed), mods }); const j = g.job, [hx, hy] = HOUSES[j.house];
+      if (!g.carry && g.t > (g.since ?? -1) + 0.35 && Math.hypot(j.x - g.p.x, j.y - g.p.y) < 75) { g.carry = true; g.event = 'tap'; } else if (g.carry && Math.hypot(hx - g.p.x, hy - g.p.y) < 105) { g.carry = false; g.n++; g.event = 'moeda'; }
       if (g.t >= DURATION.entrega) g.done = true;
     },
-    snap: () => [Math.round(g.p.x), Math.round(g.p.y), g.n, +g.carry], result: () => ({ score: g.n, failed: g.n < g.need }),
+    snap: () => [...where(g, g.n), +g.carry], result: () => ({ score: g.n, failed: g.n < g.need }),
   };
   return g;
 }
@@ -50,18 +56,18 @@ export function labirinto(round) {
   for (let k = 0; k < 3; k++) { const i = Math.floor(rand() * c * r), n = near(i); open.add(key(i, n[Math.floor(rand() * n.length)])); } // alguns atalhos
   const from = Math.floor(rand() * r) * c, exit = Math.floor(rand() * r) * c + c - 1, walls = [], T = 9;
   for (let i = 0; i < c * r; i++) { const x = i % c, y = Math.floor(i / c); if (x < c - 1 && !open.has(key(i, i + 1))) walls.push([(x + 1) * cw - T, y * ch - T, (x + 1) * cw + T, (y + 1) * ch + T]); if (y < r - 1 && !open.has(key(i, i + c))) walls.push([x * cw - T, (y + 1) * ch - T, (x + 1) * cw + T, (y + 1) * ch + T]); }
-  const p = { ...spot(round), x: cw / 2 + ((round.slot ?? 0) % 3 - 1) * 14, y: (Math.floor(from / c) + 0.5) * ch, r: 30 };
+  const p = { ...body(round), x: cw / 2 + ((round.slot ?? 0) % 3 - 1) * 14, y: (Math.floor(from / c) + 0.5) * ch, r: 30 };
   const g = {
     p, t: 0, done: false, walls, exit, finish: null, center: i => [(i % c + 0.5) * cw, (Math.floor(i / c) + 0.5) * ch], cell: () => Math.floor(p.y / ch) * c + Math.floor(p.x / cw),
     route() { const back = new Map([[exit, exit]]), q = [exit]; while (q.length) { const i = q.shift(); for (const n of near(i)) if (!back.has(n) && open.has(key(i, n))) { back.set(n, i); q.push(n); } } return back.get(g.cell()); },
     update(dt, input) {
       if (g.done) return;
-      g.t += dt; movePlayer(p, input, dt, { max: 430 * Math.sqrt(speed), mods });
+      g.t += dt; walk(g, input, dt, { max: 430 * Math.sqrt(speed), push: false, mods });
       for (const [a, b, e, d] of walls) { const x = clamp(p.x, a, e), y = clamp(p.y, b, d), dx = p.x - x, dy = p.y - y, l = Math.hypot(dx, dy); if (l < p.r && l > 0) { p.x = x + dx / l * p.r; p.y = y + dy / l * p.r; } }
       const [x, y] = g.center(exit); if (Math.hypot(p.x - x, p.y - y) < 50) { g.finish = g.t; g.done = true; }
       if (g.t >= DURATION.labirinto) g.done = true;
     },
-    snap: () => [Math.round(p.x), Math.round(p.y), 0, +(g.finish != null)], result: () => g.finish != null ? { score: secs(1000 - g.finish), failed: false } : { score: 0, failed: true },
+    snap: () => [Math.round(p.x), Math.round(p.y), 0, g.finish != null ? 4 : 0, 0], result: () => g.finish != null ? { score: secs(1000 - g.finish), failed: false } : { score: 0, failed: true },
   };
   return g;
 }
@@ -69,13 +75,13 @@ export function labirinto(round) {
 // Aperte para subir e passe pelos vãos.
 export function voa({ seed, speed }) {
   const rand = rng(seed), run = 400 * speed, gates = []; let mid = 500;
-  for (let t = 0.2; t < DURATION.voa - 2; t += 1.75 / speed) { mid = clamp(mid + (rand() - 0.5) * 460, 250, 760); gates.push({ t, mid }); }
+  for (let t = 0.2; t < DURATION.voa - 2; ) { const k = t / DURATION.voa; mid = clamp(mid + (rand() - 0.5) * 460, 250, 760); gates.push({ t, mid, gap: 190 - 40 * k }); t += (1.8 - 0.45 * k) / speed; } // os vãos vão fechando
   const g = {
-    t: 0, done: false, dead: false, x: 260, y: 520, vy: 0, gates, gap: 185, bx: b => W + 120 - (g.t - b.t) * run,
+    t: 0, done: false, dead: false, x: 260, y: 520, vy: 0, gates, bx: b => W + 120 - (g.t - b.t) * run,
     update(dt, input) {
       if (g.done) return;
       g.t += dt; if (input.presses) g.vy = 620; g.vy -= 1750 * dt; g.y = Math.min(960, g.y + g.vy * dt); if (g.y >= 960) g.vy = Math.min(0, g.vy);
-      if (g.y < 40 || gates.some(b => g.t >= b.t && Math.abs(g.bx(b) - g.x) < 92 && Math.abs(g.y - b.mid) > g.gap - 42)) { g.dead = g.done = true; return; }
+      if (g.y < 40 || gates.some(b => g.t >= b.t && Math.abs(g.bx(b) - g.x) < 92 && Math.abs(g.y - b.mid) > b.gap - 42)) { g.dead = g.done = true; return; }
       if (g.t >= DURATION.voa) g.done = true;
     },
     snap: () => [Math.round(g.y), +g.dead], result: () => ({ score: secs(g.t), failed: g.dead }),

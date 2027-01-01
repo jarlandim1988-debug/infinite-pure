@@ -3,59 +3,73 @@
 <head>
 <meta charset="utf-8">
 <title>Infinite Pure</title>
-<meta name="claude:search" content="Infinite Pure é um jogo de festa em 3D com vinte e nove minigames aleatórios e um modo de corrida de kart. O jogador escolhe entre doze personagens, cumpre missões para liberar skins, cria uma sala com código para jogar com amigos ou treina contra robôs. Cada minigame dura poucos segundos e fica mais rápido; quem somar mais pontos vence. Visual colorido de desenho animado, parecido com WarioWare e Mario Party.">
+<meta name="description" content="Jogo de festa 3D para jogar com os amigos no celular ou no computador. 33 minigames, corrida de kart e muita confusão. Grátis, sem conta e sem instalar.">
+<meta name="claude:search" content="Infinite Pure é um jogo de festa em 3D com trinta e três minigames e um modo de corrida de kart. O jogador escolhe entre doze personagens, ganha moedas para comprar skins, cria uma sala com código para jogar com amigos ou treina contra robôs. Cada rodada dura poucos segundos e quem somar mais pontos vence. Visual colorido de desenho animado, parecido com WarioWare, Mario Party e Fall Guys.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ff3d8b">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffd21f' stroke='%231c1230' stroke-width='3'/><circle cx='11' cy='14' r='2.5'/><circle cx='21' cy='14' r='2.5'/><path d='M9 19q7 9 14 0z'/></svg>">
+<meta property="og:type" content="website"><meta property="og:title" content="Infinite Pure: bora jogar?"><meta property="og:description" content="33 minigames 3D, corrida de kart e muita confusão com os amigos. É só abrir e jogar."><meta property="og:url" content="https://jarlandim1988-debug.github.io/infinite-pure/"><meta property="og:image" content="https://jarlandim1988-debug.github.io/infinite-pure/img/convite.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="pt_BR"><meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png"><link rel="apple-touch-icon" href="img/icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Infinite Pure"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
-<body>
-<button id="mute" class="mini" type="button" aria-pressed="false">Som ligado</button>
+<body class="booting">
+<div id="boot" role="status"><b>Infinite Pure</b><i></i><p>Chamando a turma...</p></div>
 
-<main id="home" class="screen">
-  <div id="hero"></div>
-  <div class="panel">
+<header id="top" hidden>
+  <button id="levelBtn" type="button" aria-label="Seu personagem"><span id="levelPic"></span><span class="lv"><b id="levelNo"></b><i><u id="levelBar"></u></i></span></button>
+  <button id="coinBtn" type="button" aria-label="Moedas: abrir a loja"><span class="coin"></span><b id="coinNo">0</b></button>
+  <button class="openSettings round" type="button" aria-label="Configurações"><svg viewBox="0 0 24 24"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.3v-3l-2.6-.6a7 7 0 0 0-.7-1.7l1.4-2.3-2.1-2.1-2.3 1.4a7 7 0 0 0-1.7-.7L12.5 2h-3l-.6 2.6a7 7 0 0 0-1.7.7L4.900 3.900 2.800 6l1.400 2.300a7 7 0 0 0-.7 1.700L1 10.500v3l2.500.600a7 7 0 0 0 .7 1.700l-1.400 2.300 2.100 2.100 2.300-1.400a7 7 0 0 0 1.700.7l.6 2.500h3l.6-2.500a7 7 0 0 0 1.700-.7l2.300 1.400 2.100-2.100-1.400-2.300a7 7 0 0 0 .7-1.700Z"/></svg></button>
+</header>
+
+<main id="home" class="screen" hidden>
+  <div id="heroBox"><h1 aria-hidden="true">Infinite Pure</h1><button id="prevHero" class="round" type="button" aria-label="Personagem anterior">‹</button><div id="hero"></div><button id="nextHero" class="round" type="button" aria-label="Próximo personagem">›</button><p id="who" role="status"></p></div>
+  <div class="dock">
     <h1>Infinite Pure</h1>
-    <p>Minigames malucos e corrida de kart com os amigos. Quem fizer mais pontos ganha.</p>
-    <label for="name">Seu nome</label>
-    <input id="name" maxlength="12" autocomplete="off" placeholder="Como te chamam?">
-    <div id="avatars" role="radiogroup" aria-label="Escolha seu personagem"></div>
-    <p id="who" role="status"></p>
+    <label class="name"><span>Seu nome</span><input id="name" maxlength="12" autocomplete="off" placeholder="Como te chamam?"></label>
+    <button id="invited" class="big green" type="button" hidden></button>
     <button id="create" class="big yellow" type="button">Criar sala</button>
     <form id="joinForm">
       <input id="code" aria-label="Código da sala" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO">
       <button class="big blue" type="submit">Entrar</button>
     </form>
     <button id="practice" class="big white" type="button">Treinar com robôs</button>
-    <button id="openMissions" class="big green" type="button">Missões e skins</button>
-    <button class="openSettings big white" type="button">Configurações</button>
     <p id="error" role="alert"></p>
+    <nav id="tiles" aria-label="Menu"></nav>
   </div>
 </main>
 
-<main id="missions" class="screen" hidden>
-  <div class="panel wide">
-    <h2>Missões e skins</h2>
-    <div id="skinHero" role="img" aria-label="Seu personagem com a skin escolhida"></div>
-    <p id="missionCount"></p>
-    <ul id="missionList"></ul>
-    <p class="small">O progresso fica guardado neste navegador.</p>
-    <button class="leave big yellow" type="button">Voltar</button>
-  </div>
+<main id="closet" class="screen page" hidden>
+  <div class="sheet"><div class="head"><button class="back round" type="button" aria-label="Voltar">‹</button><h2>Personagem</h2></div>
+    <div id="closetView" class="view3d"></div>
+    <div id="closetTabs" class="tabs" role="tablist"></div>
+    <p id="closetNote"></p><ul id="closetList" class="cards"></ul></div>
+</main>
+
+<main id="shop" class="screen page" hidden>
+  <div class="sheet"><div class="head"><button class="back round" type="button" aria-label="Voltar">‹</button><h2>Loja</h2></div>
+    <div id="shopView" class="view3d"></div><div id="shopBody"></div></div>
+</main>
+
+<main id="rewards" class="screen page" hidden>
+  <div class="sheet"><div class="head"><button class="back round" type="button" aria-label="Voltar">‹</button><h2>Recompensas</h2></div><div id="rewardsBody"></div></div>
+</main>
+
+<main id="gallery" class="screen page" hidden>
+  <div class="sheet"><div class="head"><button class="back round" type="button" aria-label="Voltar">‹</button><h2>Minigames</h2></div><p>Veja como funciona, treine um por um e tente bater seu recorde.</p><div id="galleryBody"></div></div>
 </main>
 
 <main id="lobby" class="screen" hidden>
-  <div class="panel wide">
-    <div id="codeBox"><span>Código da sala</span><strong id="roomCode"></strong><button id="copy" class="big yellow" type="button">Copiar convite</button></div>
-    <h2 id="lobbyTitle">Quem vai jogar</h2>
-    <ul id="players"></ul>
-    <fieldset><legend>Modo de jogo</legend><div id="modes"><button type="button" data-mode="minigames"><b>Minigames</b>Desafios sorteados</button><button type="button" data-mode="corrida"><b>Corrida</b>Karts, turbo e cascas</button></div></fieldset>
-    <fieldset id="roundsBox"><legend id="roundsTitle">Quantos minigames?</legend><div id="rounds"></div></fieldset>
+  <div id="lobbyView"></div><button class="openSettings round" type="button" aria-label="Configurações"><svg viewBox="0 0 24 24"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.3v-3l-2.6-.6a7 7 0 0 0-.7-1.7l1.4-2.3-2.1-2.1-2.3 1.4a7 7 0 0 0-1.700-.7L12.500 2h-3l-.6 2.600a7 7 0 0 0-1.700.7L4.900 3.900 2.800 6l1.400 2.300a7 7 0 0 0-.7 1.700L1 10.500v3l2.500.600a7 7 0 0 0 .7 1.700l-1.400 2.300 2.100 2.100 2.300-1.400a7 7 0 0 0 1.700.7l.6 2.500h3l.6-2.500a7 7 0 0 0 1.700-.7l2.300 1.400 2.100-2.100-1.400-2.300a7 7 0 0 0 .7-1.700Z"/></svg></button>
+  <div class="sheet low">
+    <div id="codeBox"><div><span>Código da sala</span><strong id="roomCode"></strong></div><button id="invite" class="big yellow" type="button">Convidar</button></div>
+    <h2 id="lobbyTitle"></h2>
+    <ul id="people"></ul>
+    <div id="emotesLobby" class="emotes"></div>
+    <div id="rules"></div>
     <p id="lobbyNote" role="status"></p>
-    <button id="start" class="big green" type="button">Começar</button>
-    <button class="leave big white" type="button">Sair</button>
+    <div class="row"><button class="leave big white" type="button">Sair</button><button id="start" class="big green" type="button">Começar</button><button id="imReady" class="big green" type="button">Estou pronto!</button></div>
   </div>
 </main>
 
@@ -64,52 +78,42 @@
   <div class="card">
     <span id="tutNo"></span>
     <h2 id="tutName"></h2>
-    <section><h3>Objetivo</h3><p id="tutGoal"></p><p id="tutTip"></p></section>
-    <section><h3>Comandos</h3><div id="tutKeys"></div></section>
-    <div id="tutMods"></div>
+    <p id="tutGoal"></p><p id="tutTip"></p>
+    <div id="tutKeys"></div>
     <button id="ready" class="big green" type="button">Pronto!</button>
     <p id="readyNote" role="status"></p>
-    <button class="openSettings mini" type="button">Ajustar botões</button>
   </div>
 </main>
 
 <main id="play" class="screen" hidden>
-  <header><b id="roundNo"></b><b id="gameName"></b><button class="leave mini" type="button">Sair</button></header>
+  <header><b id="roundNo"></b><b id="gameName"></b><span><button id="emoteBtn" class="round" type="button" aria-label="Mandar reação">😀</button><button id="pauseBtn" class="round" type="button" aria-label="Pausa e opções"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span></header>
   <div id="time"><i></i></div>
-  <div id="stage"><div id="hud"></div><canvas id="map" width="140" height="140" aria-hidden="true" hidden></canvas><button id="item" type="button" hidden></button><div id="choices"></div><div id="pad"></div><div id="overlay" role="status"></div></div>
+  <div id="stage"><div id="hud"></div><canvas id="map" width="140" height="140" aria-hidden="true" hidden></canvas><button id="item" type="button" hidden></button><div id="choices"></div><div id="pad"></div><div id="overlay" role="status"></div><div id="emotesPlay" class="emotes" hidden></div></div>
   <div id="strip"></div>
 </main>
 
 <main id="board" class="screen" hidden>
-  <div class="panel wide">
+  <div class="sheet">
     <h2 id="boardTitle"></h2>
     <p id="boardNote"></p>
-    <div id="podium"></div>
+    <div id="podium" hidden></div>
+    <div id="gains" hidden></div>
     <ol id="rows"></ol>
-    <button id="again" class="big green" type="button">Jogar de novo</button>
-    <button class="leave big white" type="button">Sair</button>
+    <div id="emotesBoard" class="emotes"></div>
+    <div id="boardBtns" class="row"><button class="leave big white" type="button">Sair</button><button id="share" class="big blue" type="button">Mostrar</button><button id="again" class="big green" type="button">Jogar de novo</button></div>
   </div>
 </main>
-<dialog id="settings" aria-labelledby="cfgTitle">
-  <h2 id="cfgTitle">Configurações</h2>
-  <div id="cfg-demo" aria-hidden="true"><button type="button" tabindex="-1" class="left">◀</button><button type="button" tabindex="-1" class="right">▶</button><button type="button" tabindex="-1" class="act">PULAR</button></div>
-  <label for="cfg-size">Tamanho dos botões <output id="out-size"></output></label>
-  <input id="cfg-size" type="range" min="60" max="160" step="5">
-  <div id="cfg-presets"><button type="button" data-size="75">Pequeno</button><button type="button" data-size="100">Normal</button><button type="button" data-size="130">Grande</button><button type="button" data-size="160">Enorme</button></div>
-  <label for="cfg-opacity">Visibilidade dos botões <output id="out-opacity"></output></label>
-  <input id="cfg-opacity" type="range" min="30" max="100" step="5">
-  <label class="check"><input id="cfg-swap" type="checkbox"> Trocar os botões de lado (canhoto)</label>
-  <label class="check"><input id="cfg-vibrate" type="checkbox"> Vibrar ao tocar</label>
-  <label for="cfg-volume">Volume dos sons <output id="out-volume"></output></label>
-  <input id="cfg-volume" type="range" min="0" max="100" step="5">
-  <span class="cap">Qualidade do 3D</span>
-  <div id="cfg-quality"><button type="button" data-q="auto">Automática</button><button type="button" data-q="alta">Alta</button><button type="button" data-q="leve">Leve</button></div>
-  <button id="cfg-close" class="big green" type="button">Pronto</button>
-  <button id="cfg-reset" class="mini" type="button">Voltar ao padrão</button>
-</dialog>
+
+<div id="net" role="status" hidden><i></i><p></p></div>
+
+<dialog id="settings" aria-labelledby="cfgTitle"></dialog>
+<dialog id="pause" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Pausa</h2><p id="pauseNote"></p><button id="resume" class="big green" type="button">Continuar</button><button class="openSettings big white" type="button">Configurações</button><button class="leave big red" type="button">Sair da partida</button></dialog>
+<dialog id="pool" aria-labelledby="poolTitle"><h2 id="poolTitle">Quais minigames entram?</h2><div id="poolPresets" class="chips"></div><div id="poolBody"></div><button id="poolOk" class="big green" type="button">Pronto</button></dialog>
+<dialog id="detail" aria-labelledby="detailTitle"><div id="detailView" class="view3d"></div><h2 id="detailTitle"></h2><p id="detailGoal"></p><p id="detailTip"></p><div id="detailKeys"></div><p id="detailBest"></p><div class="row"><button id="detailClose" class="big white" type="button">Voltar</button><button id="detailPlay" class="big green" type="button">Treinar este</button></div></dialog>
+<dialog id="ask" aria-labelledby="askTitle"><div id="askPic"></div><h2 id="askTitle"></h2><p id="askText"></p><div class="row"><button id="askNo" class="big white" type="button"></button><button id="askYes" class="big green" type="button"></button></div></dialog>
 <div id="toasts" role="status"></div>
-<script type="importmap">{"imports":{"./vendor/three.js":"./vendor/three.js?v=9","./js/rules.js":"./js/rules.js?v=9","./js/games.js":"./js/games.js?v=9","./js/host.js":"./js/host.js?v=9","./js/bots.js":"./js/bots.js?v=9","./js/net.js":"./js/net.js?v=9","./js/heroes.js":"./js/heroes.js?v=9","./js/props.js":"./js/props.js?v=9","./js/stage.js":"./js/stage.js?v=9","./js/arenas.js":"./js/arenas.js?v=9","./js/sound.js":"./js/sound.js?v=9","./js/flags.js":"./js/flags.js?v=9","./js/track.js":"./js/track.js?v=9","./js/race.js":"./js/race.js?v=9","./js/kit.js":"./js/kit.js?v=9","./js/games2.js":"./js/games2.js?v=9","./js/words.js":"./js/words.js?v=9","./js/arenas2.js":"./js/arenas2.js?v=9","./js/settings.js":"./js/settings.js?v=9","./js/missions.js":"./js/missions.js?v=9"}}</script>
-<script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/app.js?v=9"></script>
+<div id="wipe" aria-hidden="true"></div>
+
+<script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
