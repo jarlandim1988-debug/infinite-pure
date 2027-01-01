@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="../"><link rel="stylesheet" href="css/style.css">
+<style>body{margin:0;background:#4db8ff;overflow:hidden}#stage{position:fixed;inset:0;margin:0!important;border:0!important;border-radius:0!important}#info{position:fixed;left:6px;bottom:4px;z-index:9;font:12px monospace;color:#fff;text-shadow:0 1px 2px #000}</style>
+<div id="stage"><div id="hud"></div><canvas id="map" width="140" height="140"></canvas><button id="item" type="button" hidden></button></div><div id="info"></div>
+<script type="module">
+// Corrida com robôs ao vivo, do tamanho da janela. ?pista=0..4 &n=karts &t=segundos &cena=faisca|faisca2|escudo|foguete|raio|turbo|casca|rodada|ultima|fim &kart=0..7 &anda=1 (continua andando)
+import { Stage } from '../js/stage.js'; import { race } from '../js/race.js'; import { ITEMS } from '../js/kart.js'; import { league } from '../tests/liga.js';
+const q = new URLSearchParams(location.search), num = (k, d) => +(q.get(k) ?? d), $ = id => document.getElementById(id), n = num('n', 8), round = { n: 1, game: 'corrida', track: num('pista', 0), seed: 11, speed: 1, mods: [] };
+await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+const st = new Stage(); st.dpr = num('dpr', 1); st.mode = 'alta'; st.mount($('stage'));
+const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fê', 'Gabi', 'Hugo'][i], avatar: (i * 5 + num('de', 0)) % 12, color: i, skin: 0, kart: q.has('kart') && !i ? num('kart', 0) : i % 8 })), peers = {};
+const hud = (main, sub, color, pulse) => { $('hud').className = pulse ? 'pulse' : ''; $('hud').style.color = color; $('hud').innerHTML = main ? `<b class="${main.length > 9 ? 'long' : ''}">${main}</b><span>${sub}</span>` : ''; };
+const item = k => { $('item').hidden = !k; $('item').textContent = k ? `${ITEMS[k].icon} ${ITEMS[k].name}` : ''; $('item').className = k ?? ''; };
+const L = league({ n, track: round.track, seed: num('seed', 3), speed: num('speed', 1) }), g = L.all[0].g, t0 = performance.now(), arena = race(st, { round, me: players[0], players, peers, hud, item, map: $('map'), sfx: {} });
+const tick = dt => { for (let k = 0; k < 2; k++) L.step(dt / 2); L.all.forEach((o, i) => { if (i) peers['p' + i] = o.snap; }); arena.update(g, dt); st.t += dt; for (const b of st.bits) { if (b.life > 0) { b.life -= dt; b.v.y -= 11 * dt; b.p.addScaledVector(b.v, dt); } } };
+tick(1 / 30); const made = performance.now() - t0; for (let t = 0; t < num('t', 9); t += 1 / 30) tick(1 / 30);
+const cena = q.get('cena'), hold = (secs, f) => { for (let t = 0; t < secs; t += 1 / 30) { f?.(t); tick(1 / 30); } };
+if (cena?.startsWith('faisca')) { const way = Math.sign(g.T.bend[(g.i + 8) % g.T.n]) || 1; L.all[0].pilot = () => ({ dx: way }); g.hold = cena === 'faisca' ? .8 : 1.7; g.way = way; g.safe = 9; g.item = null; hold(.5); }
+if (cena === 'escudo') { L.all.forEach((o, i) => { if (i < 3) o.g.shield = 5; }); hold(.3); }
+if (cena === 'foguete') { const a = L.all.at(-1).g; L.send(a.color, [3, 0]); hold(num('voo', .5)); }
+if (cena === 'raio') { L.all.forEach((o, i) => { if (i) { o.g.tiny = 2.4; } }); g.zapAt = g.t; hold(.12); }
+if (cena === 'turbo') { g.boost = 1.5; hold(.6); }
+if (cena === 'casca') { for (const d of [8, 11, 14]) { const s = g.T.spot(g.i + d, d % 3 - 1); L.send(1, [1, s.x, s.z]); } g.item = 'foguete'; hold(.1); }
+if (cena === 'rodada') { g.safe = g.shield = 0; g.strike(1.1); hold(.25); }
+if (cena === 'ultima') { g.run = g.T.n * 2 + g.i; hold(.4); }
+if (cena === 'fim') { g.run = g.T.n * 3 - 2; hold(1.1); }
+st.r.info.autoReset = false; st.r.info.reset(); st.render(.001); const all = st.r.info.render.calls; st.r.info.autoReset = true; st.render(.001); const i = st.r.info.render;
+$('info').textContent = `${i.calls} desenhos (${all} com sombras), ${Math.round(i.triangles / 1000)} mil triângulos, montou em ${Math.round(made)} ms`; document.title = 'ok ' + $('info').textContent;
+if (q.get('anda')) { let b = performance.now(); const loop = now => { const d = Math.min(.05, (now - b) / 1000); b = now; if (d > 0) { for (let k = 0; k < 2; k++) L.step(d / 2); L.all.forEach((o, i) => { if (i) peers['p' + i] = o.snap; }); arena.update(g, d); st.render(d); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+window.jogo = { st, g, L, arena };
+</script></html>

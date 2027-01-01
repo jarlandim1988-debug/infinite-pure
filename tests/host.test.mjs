@@ -120,3 +120,11 @@ test('só sobraram robôs: o resto se resolve na hora, com lugares de verdade e 
     assert.ok(log.slice(before).filter(m => m.type === 'pos').length < 400, 'a parte rápida não é transmitida'); t.mock.timers.tick(4100); assert.ok(log.some(m => m.type === 'end'), 'o placar durou o tempo normal');
   }
 });
+
+test('corrida: robôs correm ao vivo, usam itens e recebem os atos das pessoas', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); const log = [], h = new Host(m => log.push(m), { rand: rng(3) }); h.add({ id: 'eu', name: 'Eu', avatar: 0 }); h.setBots(3); const bot = [...h.players.values()].find(p => p.bot).id;
+  h.startOnly({ game: 'corrida', track: 0 }); t.mock.timers.tick(1800); h.receive('eu', { type: 'ready', n: 1 }); const tick = s => { for (let i = 0; i < s * 20; i++) t.mock.timers.tick(50); }; tick(13); assert.equal(h.phase, 'round');
+  const pos = log.filter(m => m.type === 'pos' && m.id === bot), acts = () => log.filter(m => m.type === 'act'); assert.ok(pos.length > 60); assert.ok(pos.at(-1).d[3] > 100, 'andou'); assert.equal(pos.at(-1).d.length, 6);
+  h.receive('eu', { type: 'pos', n: 1, d: [0, 0, 0, -12, 0, 0] }); tick(.1); const before = acts().length; h.receive('eu', { type: 'act', n: 1, d: [4] }); h.receive('eu', { type: 'act', n: 1, d: [1, 2, 3, 4, 5, 6] }); h.receive('eu', { type: 'act', n: 1, d: [] }); assert.equal(acts().length, before + 1); tick(.2); assert.ok([...h.live.values()].some(b => b.g.tiny > 0), 'o raio pegou os robôs da frente');
+  tick(125); assert.equal(h.phase, 'end'); assert.ok(acts().length > 8); assert.deepEqual(acts().map(a => a.k), acts().map((_, i) => i + 1)); assert.ok(log.findLast(m => m.type === 'scores').rows.some(r => r.score > 500));
+});

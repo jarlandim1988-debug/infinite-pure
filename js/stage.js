@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.js';
 import { Hero, COLORS } from './heroes.js';
 import { prop } from './props.js';
+import { Trails } from './trails.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export const isCalm = () => calm.matches;
@@ -21,10 +22,10 @@ export class Stage {
     this.r = make(this.canvas, { powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(34, 1, 0.5, 320); this.ray = new T.Raycaster();
-    this.sun = lights(this.scene, this.r, 1024); this.dpr = Math.min(1.75, devicePixelRatio || 1); this.slow = 0; this.level = 0;
+    this.sun = lights(this.scene, this.r, 1024); this.sky = this.scene.children.find(o => o.isHemisphereLight); this.dpr = Math.min(1.75, devicePixelRatio || 1); this.slow = 0; this.level = 0;
     this.set = new T.Group(); this.scene.add(this.set); this.view = { at: [0, 0, 0], dir: [0, 1, 1], w: 8, h: 6 };
     const n = 180; this.bits = Array.from({ length: n }, () => ({ life: 0, p: new T.Vector3(), v: new T.Vector3(), s: 1, r: 0 })); this.next = 0;
-    this.dust = new T.InstancedMesh(new T.IcosahedronGeometry(0.13, 0), new T.MeshBasicMaterial({ toneMapped: false }), n); this.dust.frustumCulled = false; this.scene.add(this.dust);
+    this.dust = new T.InstancedMesh(new T.IcosahedronGeometry(0.13, 0), new T.MeshBasicMaterial({ toneMapped: false }), n); this.dust.frustumCulled = false; this.scene.add(this.dust); this.trails = new Trails(this.scene);
     for (let i = 0; i < n; i++) { this.dust.setColorAt(i, new T.Color('#fff')); this.dust.setMatrixAt(i, new T.Matrix4().makeScale(0, 0, 0)); }
     this.shake = 0; this.t = 0; this.sway = false; this.mode = 'auto'; this.under = 0; // faixa de baixo reservada para os botões do celular
   }
@@ -36,13 +37,18 @@ export class Stage {
   mount(el) { if (this.canvas.parentNode !== el) el.append(this.canvas); this.size = ''; }
   clear() {
     // Solta só o que foi criado para esta cena; personagens e objetos ficam guardados para reuso.
-    this.set.traverse(o => { if (o.userData.own) { o.geometry?.dispose(); if (!o.material?.map?.userData?.keep) o.material?.map?.dispose(); o.material?.dispose(); } if (o.userData.crowd) o.dispose(); });
-    this.set.clear(); this.shake = 0; this.t = 0; this.cheer = 0; this.sway = false; this.chase = null; for (const b of this.bits) b.life = 0;
+    // own: geometria e material da cena; geo: só a geometria, porque o material é de todos.
+    this.set.traverse(o => { if (o.userData.own || o.userData.geo) o.geometry?.dispose(); if (o.userData.own) { if (!o.material?.map?.userData?.keep) o.material?.map?.dispose(); o.material?.dispose(); } if (o.isInstancedMesh) o.dispose(); });
+    this.set.clear(); this.trails.clear(); this.light(); this.shake = 0; this.t = 0; this.cheer = 0; this.sway = false; this.chase = null; for (const b of this.bits) b.life = 0;
   }
+  // Luz do lugar: a noite e o vulcão mudam, e clear() volta ao normal.
+  light({ sun = 2.3, tint = '#fff4dd', sky = 0.95, high = '#ffffff', low = '#8f7fb8', room = 0.4 } = {}) { this.sun.intensity = sun; this.sun.color.set(tint); this.sky.intensity = sky; this.sky.color.set(high); this.sky.groundColor.set(low); this.scene.environmentIntensity = room; }
   look(at, dir, w, h) { this.view = { at, dir, w, h }; }
   place() {
     const p = this.canvas.parentNode, w = p.clientWidth, h = p.clientHeight - (p.id === 'stage' ? this.under : 0); if (!w || h <= 0) return false;
-    const key = w + 'x' + h + '@' + this.dpr; const fov = this.chase ? 54 : 34; if (key !== this.size || fov !== this.cam.fov) { this.size = key; this.cam.fov = fov; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+    const key = w + 'x' + h + '@' + this.dpr, fov = this.chase ? this.chase[2] ?? 54 : 34, fresh = key !== this.size;
+    if (fresh) { this.size = key; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; }
+    if (fresh || fov !== this.cam.fov) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); } // a corrida mexe no ângulo a cada quadro
     if (this.chase) { const [from, to] = this.chase; this.cam.up.set(0, 1, 0); this.cam.position.copy(from); this.cam.lookAt(to); this.sun.position.set(to.x - 6, 14, to.z + 9); this.sun.target.position.copy(to); this.cam.updateMatrixWorld(); return true; }
     this.sun.position.set(-6, 14, 9); this.sun.target.position.set(0, 0, 0);
     const v = this.view, wide = this.sway && !isCalm() ? 1.28 : 1, tan = Math.tan(this.cam.fov * Math.PI / 360), dist = Math.max(v.h / 2 / tan, v.w * wide / 2 / (tan * this.cam.aspect)) + 1.5;
@@ -61,7 +67,7 @@ export class Stage {
     this.t += dt; this.shake = Math.max(0, this.shake - dt * 1.8);
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), ax = new T.Vector3(0.6, 0.8, 0);
     this.bits.forEach((b, i) => { if (b.life <= 0 && !b.on) return; b.life -= dt; b.on = b.life > 0; b.v.y -= 11 * dt; b.p.addScaledVector(b.v, dt); s.setScalar(b.on ? b.s * b.life / b.max : 0); this.dust.setMatrixAt(i, m.compose(b.p, q.setFromAxisAngle(ax, b.life * 9), s)); });
-    this.dust.instanceMatrix.needsUpdate = true;
+    this.dust.instanceMatrix.needsUpdate = true; this.trails.update(dt);
     if (this.place()) this.r.render(this.scene, this.cam);
     // Aparelho lento: baixa a nitidez e, por fim, tira as sombras.
     if (this.mode !== 'auto' || (!tune && dt < 0.06)) return;

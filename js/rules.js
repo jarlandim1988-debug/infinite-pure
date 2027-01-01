@@ -1,4 +1,5 @@
 // Regras puras: sorteio, dificuldade e pontuação. Nada aqui toca na tela.
+import { TRACKS } from './track.js';
 
 // Os minigames, por tipo. O anfitrião pode escolher quais entram na partida.
 export const GROUPS = {
@@ -69,8 +70,8 @@ const isDouble = (i, rounds) => rounds >= 3 && i === rounds - 1;
 // Modo Corrida: cada rodada é uma pista, sem repetir seguida.
 export function buildRace(seed, rounds) {
   const rand = rng(seed), list = [];
-  while (list.length < rounds) { let bag = shuffle([0, 1, 2], rand); if (bag[0] === list.at(-1)) bag = [...bag.slice(1), bag[0]]; list.push(...bag); }
-  return list.slice(0, rounds).map((track, i) => ({ n: i + 1, total: rounds, game: 'corrida', track, seed: Math.floor(rand() * 2 ** 31), speed: 1.03 ** i, mods: [], double: isDouble(i, rounds) }));
+  while (list.length < rounds) { let bag = shuffle(TRACKS.map((_, i) => i), rand); if (bag[0] === list.at(-1)) bag = [...bag.slice(1), bag[0]]; list.push(...bag); }
+  return list.slice(0, rounds).map((track, i) => ({ n: i + 1, total: rounds, game: 'corrida', track, seed: Math.floor(rand() * 2 ** 31), speed: 1.03 ** i, mods: [] }));
 }
 // Modo Misturado: a cada três minigames, uma corrida.
 export function buildMixed(seed, rounds, pool) {
