@@ -1,6 +1,6 @@
-<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#cfc8dd"><div id="s" style="width:1700px;height:720px"></div><div id="p" style="display:grid;grid-template-columns:repeat(32,56px)"></div><style>#p canvas{width:56px}</style><script type="module">
-import { Stage, portrait } from '../js/stage.js'; import { Hero } from '../js/heroes.js';
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#cfc8dd"><div id="s" style="width:1700px;height:720px"></div><div id="p" style="display:grid;grid-template-columns:repeat(24,70px)"></div><style>#p canvas{width:70px}</style><script type="module">
+import { Stage, portrait } from '../js/stage.js'; import { Hero } from '../js/heroes.js'; import { SKINS } from '../js/rules.js';
 const N = 12, s = new Stage(); s.mount(document.getElementById('s')); s.look([0, -.5, 0], [0, .12, 1], 18, 7.4);
 for (let i = 0; i < N; i++) for (const back of [0, 1]) { const h = new Hero(i, 0); h.root.position.set((i % 6 - 2.5) * 2.9 - .6 + back * 1.4, i < 6 ? 0 : -3.4, back ? -1 : 0); h.root.rotation.y = back ? Math.PI + .4 : 0; for (let k = 0; k < 30; k++) h.pose(.03, back ? 'run' : 'idle'); s.set.add(h.root); }
-s.render(.01); for (let i = 0; i < N; i++) for (let k = 0; k < 32; k++) document.getElementById('p').append(portrait(i, k)); document.title = 'ok';
+s.render(.01); for (let i = 0; i < N; i++) for (let k = 0; k <= SKINS; k++) document.getElementById('p').append(portrait(i, k)); document.title = 'ok';
 </script>

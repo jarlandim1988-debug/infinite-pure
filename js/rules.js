@@ -29,7 +29,7 @@ export const TIMES = { roulette: 1.7, grace: 3, scores: 4, tutorial: 15, rush: 6
 export const introOf = game => game === 'corrida' ? 1.2 : 2.7;
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;
-export const SKINS = 47;
+export const SKINS = 47; // de 1 a 31 por missão, de 32 a 47 na loja
 export const TRAILS_MAX = 8, DANCES_MAX = 10, KARTS_MAX = 7;
 export const BUDDIES = 12;
 export const EMOTES = ['😂', '😱', '😡', '😭', '👏', '🔥', '💩', '❤️'];

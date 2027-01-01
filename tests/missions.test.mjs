@@ -1,8 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { MISSIONS, loadStats, afterRound, afterMatch, hasSkin, progress } from '../js/missions.js';
-import { SKINS } from '../js/rules.js';
+import { SKINS } from '../js/rules.js'; import { SHOP_SKINS } from '../js/heroes.js';
 const ids = l => l.map(m => m.id);
-test('cada missão libera uma skin, e as da loja não têm missão', () => { assert.deepEqual(ids(MISSIONS).sort((a, b) => a - b), Array.from({ length: 31 }, (_, i) => i + 1)); assert.ok(SKINS > 31); });
+test('cada skin vem de uma missão ou da loja, nunca das duas', () => { assert.deepEqual([...ids(MISSIONS), ...ids(SHOP_SKINS)].sort((a, b) => a - b), Array.from({ length: SKINS }, (_, i) => i + 1)); assert.equal(MISSIONS.length, 31); assert.ok(SHOP_SKINS.every(s => s.id > 31 && s.name)); });
 test('dados salvos estragados viram zero', () => {
   for (const t of [null, '', 'x', 'null', '[]', '{"moedas":"9","partidas":-4}']) { const s = loadStats(t); assert.equal(s.moedas, 0); assert.equal(s.partidas, 0); }
   assert.equal(loadStats('{"moedas":12}').moedas, 12);
