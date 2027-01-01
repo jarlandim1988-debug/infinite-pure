@@ -189,14 +189,16 @@ function hat(P, skin, info) {
   if (skin === 9) { put(cone(.22, 1.5, 14), '#fff3c4', [0, .5, .35], { r: [.25, 0, 0] }); for (const y of [.15, .45, .75]) put(ring(.2 - y * .1, .035), '#ffb8dd', [0, y, .3 + y * .12], { r: [Math.PI / 2 + .25, 0, 0] }); ['#ff8fc7', '#8fd3ff', '#c77dff', '#ffe14a', '#ff8fc7'].forEach((k, i) => put(BALL, k, [(i - 2) * .4, -.12 - Math.abs(i - 2) * .12, -.25], { s: .34 })); }
   if (skin === 10) { put(new T.TorusGeometry(1.15, .11, 8, 24, Math.PI), '#7a4dff', [0, -.95, 0]); for (const k of [-1, 1]) put(cyl(.42, .42, .3), '#2fe04f', [k * 1.18, -.98, 0], { r: [0, 0, Math.PI / 2] }), put(cyl(.28, .28, .36), '#7a4dff', [k * 1.2, -.98, 0], { r: [0, 0, Math.PI / 2] }); }
   if (skin === 11) { put(cyl(.86, .8, .45, 24, true), '#ffd21f', [0, 0, 0]); put(ring(.82, .08), '#ffb400', [0, -.2, 0], { r: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 6; i++) { const q = i / 6 * Math.PI * 2 + Math.PI / 6; put(cone(.26, .6, 4), '#ffd21f', [Math.sin(q) * .8, .42, Math.cos(q) * .8]); put(BALL, ['#ff3d5a', '#38b6ff', '#2fe04f'][i % 3], [Math.sin(q) * .87, 0, Math.cos(q) * .87], { s: .13 }); } }
-  if (skin === 12) put(ring(.72, .09, 32), '#fff3a0', [0, .55, 0], { r: [Math.PI / 2, 0, 0], glow: true });
   if (skin === 13) { put(dome, '#a9b2c8', [0, -.5, 0], { s: [1.12, 1.1, 1.12] }); put(cyl(1.15, 1.15, .22, 28), '#c98a3a', [0, -.45, 0]); put(box(.18, .16, 2.2), '#c98a3a', [0, .45, 0]); for (const k of [-1, 1]) { P.limb('#fff3d6', at(k * 1.05, -.1, 0), at(k * 1.6, .1, 0), .2 * s, .17 * s); P.limb('#fff3d6', at(k * 1.6, .1, 0), at(k * 1.75, .75, 0), .17 * s, .04 * s); } }
   if (skin === 14) { put(cyl(.85, .82, .6, 28), '#ffffff', [0, 0, 0]); for (let i = 0; i < 7; i++) { const q = i / 7 * Math.PI * 2; put(BALL, '#ffffff', [Math.sin(q) * .55, .6, Math.cos(q) * .55], { s: .5 }); } put(BALL, '#ffffff', [0, .85, 0], { s: .55 }); }
   if (skin === 20) { put(dome, '#241d30', [0, -.4, 0], { s: [1.05, .95, 1.05] }); for (let i = 0; i < 3; i++) { const q = i * 2.094 + 1.047; put(box(1.9, .62, .14), '#332a42', [Math.sin(q) * .95, -.12, Math.cos(q) * .95], { r: [-.25, q, 0] }); } put(ring(1.08, .07), '#ffd21f', [0, -.4, 0], { r: [Math.PI / 2, 0, 0] }); put(BALL, '#ffffff', [0, .05, 1.16], { s: [.2, .19, .1] }); put(box(.2, .12, .1), '#ffffff', [0, -.15, 1.16]); }
   if (skin === 21) { put(cyl(1.45, 1.45, .1, 28), '#5a2fc2', [0, -.32, 0]); put(cone(.86, 1.5, 24), '#6a3bdb', [0, .42, 0]); put(cone(.36, .8, 16), '#6a3bdb', [.16, 1.3, 0], { r: [0, 0, -.5] }); put(cyl(.86, .88, .2, 28), '#ffd21f', [0, -.18, 0]); for (const [x, y, z] of [[.2, .2, .66], [-.32, .5, .42], [.08, .85, .36]]) put(new T.IcosahedronGeometry(.11, 0), '#ffe95a', [x, y, z], { glow: true }); }
   if (skin === 22) { put(cyl(1.6, 1.6, .1, 32), '#a8652c', [0, -.3, 0], { s: [1.1, 1, .85] }); for (const k of [-1, 1]) put(BALL, '#a8652c', [k * 1.62, -.16, 0], { s: [.18, .2, .75] }); put(cyl(.62, .82, .85, 24), '#b8733a', [0, .12, 0]); put(BALL, '#b8733a', [0, .52, 0], { s: [.62, .18, .62] }); put(cyl(.84, .85, .16, 24), '#4a2a14', [0, -.18, 0]); }
   if (skin === 23) { put(ring(.88, .23), '#ffffff', [0, -.32, 0], { r: [Math.PI / 2, 0, 0] }); put(cone(.88, 1.15, 24), '#e8202c', [0, .25, 0]); put(cone(.42, .95, 16), '#e8202c', [.38, .75, 0], { r: [0, 0, -1.15] }); put(BALL, '#ffffff', [.86, .82, 0], { s: .26 }); }
-  if (skin === 24) put(ring(.68, .08, 32), '#fff3a0', [0, .5, 0], { r: [Math.PI / 2, 0, 0], glow: true });
+  if (skin === 12 || skin === 24) { // auréola acima do que a cabeça já tem: cabinho, lâmpada, crista, orelhas
+    let top = 0; for (const g of [...P.solid, ...P.glow]) { g.computeBoundingBox(); top = Math.max(top, g.boundingBox.max.y); }
+    P.add(ring(.72, .085, 30), '#fff3a0', [info.skull[6] ? .24 : a.x, Math.max(a.y + .5 * s, top + .07), a.z ?? 0], { r: [Math.PI / 2, 0, 0], s, glow: true });
+  }
   if (skin === 25) for (const k of [-1, 1]) { P.limb('#e0162b', at(k * .55, -.25, .1), at(k * .82, .25, .1), .2 * s, .15 * s); P.limb('#e0162b', at(k * .82, .25, .1), at(k * .7, .72, .1), .15 * s, .03 * s); }
   if (skin === 26) for (const k of [-1, 1]) { P.limb('#17131f', at(k * .3, -.1, .2), at(k * .62, .75, .35), .05 * s, .05 * s); put(BALL, '#ffd21f', [k * .64, .82, .37], { s: .19 }); }
   if (skin === 27) { put(cyl(.86, .92, .42, 28), '#1d2240', [0, -.28, 0]); put(box(2.1, .1, 2.1, .03), '#262c54', [0, 0, 0], { r: [0, .5, 0] }); put(BALL, '#ffd21f', [0, .08, 0], { s: .1 }); P.limb('#ffd21f', at(0, .08, 0), at(.95, .05, .5), .04 * s, .04 * s); put(cyl(.09, .13, .5), '#ffd21f', [.97, -.22, .52]); }
@@ -657,9 +659,11 @@ export class Hero {
     this.anim = { since: 9, mode: '', num: 0, at: [0, 0, 0, 0, 0], gap: [0, 0, 0, 0, 0], quick: .26, face: 0, turn: 0, px: 0, low: 0, eyes: [null, null, null], seen: 0, blink: 0, fidget: -1, act: 0, whirl: 0 };
     const b = this.anim.plan = plan(this.kind, skin), i = b.info, mat = this.anim.mat = skin === 12 ? GOLD : skin === 18 ? ICE : skin === 47 ? CHOCO : FX[skin] ?? SOLID; this.high = b.high; this.anim.thick = [.44, .52, .5, .58, .6, .68, .74, .6, .66, .66, .6, .56][this.kind]; // grossura do corpo deitado
     this.root = new T.Group(); this.spin = new T.Group(); this.spin.rotation.order = 'YXZ'; this.body = new T.Group(); this.root.add(this.spin); this.spin.add(this.body);
-    this.body.add(meshOf(b.body, mat));
-    this.head = new T.Group(); this.head.position.y = i.neck ?? 0; this.head.add(meshOf(b.head, mat)); this.body.add(this.head); this.anim.crown = i.neck ? this.head : this.body;
-    const joint = (built, x, y) => { const g = new T.Group(); g.position.set(x, y, 0); g.add(meshOf(built, mat)); return g; };
+    // as malhas não se mexem dentro da junta: entram direto nela e com a matriz parada
+    const fill = (g, built) => { for (const m of [...meshOf(built, mat).children]) { m.matrixAutoUpdate = false; g.add(m); } return g; };
+    fill(this.body, b.body);
+    this.head = new T.Group(); this.head.position.y = i.neck ?? 0; fill(this.head, b.head); this.body.add(this.head); this.anim.crown = i.neck ? this.head : this.body;
+    const joint = (built, x, y) => { const g = new T.Group(); g.position.set(x, y, 0); return fill(g, built); };
     this.armL = joint(b.armL, -i.arm[0], i.arm[1]); this.armR = joint(b.armR, i.arm[0], i.arm[1]); this.body.add(this.armL, this.armR);
     this.legL = joint(b.legL, -i.leg, .62); this.legR = joint(b.legR, i.leg, .62); this.spin.add(this.legL, this.legR);
     if (skin === 15) { cape ??= [capeGeo(), new T.MeshStandardMaterial({ color: '#e8202c', side: T.DoubleSide, roughness: .7 })]; this.cape = new T.Mesh(...cape); this.cape.castShadow = true; this.cape.position.set(0, i.arm[1] + .14, [-.4, -.46, -.27, -.3, -.5, -.4, -.46, -.46, -.5, -.52, -.36, -.36][this.kind]); this.body.add(this.cape); }
