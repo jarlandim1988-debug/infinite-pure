@@ -8,6 +8,7 @@ import { ITEMS as RACE_ITEMS } from './kart.js';
 import { TRACKS } from './track.js';
 import { Demo } from './demo.js';
 import { stage, play as onFrame } from './view3d.js';
+import { heroesIn, bubble } from './stage.js';
 import { settings, buzz } from './settings.js';
 import { sfx, voice, music, fx, hush } from './audio.js';
 import { me as mine, face } from './me.js';
@@ -90,7 +91,7 @@ function frame(_, dt) {
   if (!play) return;
   if (game.done && play.sent && SURVIVAL.has(round.game)) { if (game.watch) game.watch(dt); else if (game.t < DURATION[round.game]) game.t += dt; } // quem caiu continua assistindo
   if ($('time').style.visibility !== 'hidden') $('time').firstChild.style.transform = `scaleX(${Math.max(0, 1 - game.t / DURATION[round.game])})`;
-  arena.update(game, dt); stage.render(dt);
+  const slow = play.slow > 0 ? .35 : 1; play.slow = Math.max(0, (play.slow ?? 0) - dt); says(dt); arena.update(game, dt * slow); stage.render(dt * slow);
   // mostra meu personagem na tela dos amigos
   if (now - play.sentAt > (LIVE.has(round.game) ? 66 : 95) && round.game !== 'batata') { const d = game.snap(), key = d.join(); if (key !== play.said) { play.said = key; play.sentAt = now; play.send({ type: 'pos', n: round.n, d }); tally(play.id, d); } }
   if (game.done && !play.sent) finish(game.result());
@@ -101,7 +102,7 @@ function finish(r, last) {
   const ok = last || !r.failed, out = { equilibra: 'plates', desvia: 'hit', bolas: 'hit', pula: 'crash', voa: 'splash', giragira: 'splash', balao: 'pop' }[round.game]; sfx(ok ? 'good' : out ?? 'bad'); if (!ok) buzz(120);
   const alone = play.ctx.players.filter(p => p.id !== play.id && !p.gone && !play.status[p.id]).length === 0;
   overlay('wait', h('span', last ? 'Você é o último de pé!' : SURVIVAL.has(round.game) && r.failed ? `Você aguentou ${Math.max(0, r.score).toFixed(1).replace('.', ',')} s` + (alone ? '' : '. Torça pelos outros!') : (ok ? 'Boa!' : 'Já era!') + (alone ? '' : ' Esperando os outros...')));
-  if (last) { voice('uau'); flash('VENCEU!', 'go'); }
+  if (last) { voice('uau'); flash('VENCEU!', 'go'); buzz(150); }
   if (!last) play.send({ type: 'result', n: round.n, ...r }); // por último: pode encerrar a rodada na hora
 }
 // O mesmo acontecimento soa diferente em cada minigame
@@ -125,13 +126,19 @@ export function hearPlay(m) {
     case 'boom': if (same) { game.explode?.(round.game === 'batata' ? m.holder : m.color); sfx('boom'); buzz(200); if (m.holder === play.id && round.game === 'pegabomba') { play.sent = true; overlay('wait', h('span', 'Explodiu! Torça pelos outros.')); } } return;
     case 'hurry': if (same && 'limit' in game) { game.limit = Math.min(game.limit, game.t + m.secs); if (!game.done) { flash(`${m.secs} s!`); sfx('ready'); } } return;
     case 'status':
-      play.status[m.id] = m.failed ? 'Fora' : 'Pronto';
+      play.status[m.id] = m.failed ? 'Fora' : 'Pronto'; if (m.last) spotlight(m.id);
       if (m.last && m.id === play.id && !play.sent) { game.done = true; game.dead = false; finish({ failed: false, score: game.t }, true); } else if (m.failed && m.id !== play.id && SURVIVAL.has(round.game)) sfx('aww', { vol: 0.5 });
       return drawStrip();
     case 'left': case 'joined': play.players = m.players ?? play.players.map(p => p.id === m.id ? { ...p, gone: true } : p); for (const p of play.ctx.players) if (play.players.find(q => q.id === p.id)?.gone) p.gone = true; drawStrip(); if (play.phase === 'tutorial') drawReady(); return;
-    case 'emote': { const e = [...$('strip').children].find(x => x.dataset.id === m.id); if (e) { e.querySelector('q')?.remove(); const b = h('q', m.emoji); e.append(b); setTimeout(() => b.remove(), 1800); } return; }
+    case 'emote': { say(m.id, m.emoji); const e = [...$('strip').children].find(x => x.dataset.id === m.id); if (e) { e.querySelector('q')?.remove(); const b = h('q', m.emoji); e.append(b); setTimeout(() => b.remove(), 1800); } return; }
   }
 }
+
+// O último de pé: câmera lenta e perto dele
+function spotlight(id) { const h = stage && heroesIn(stage.set).find(h => h.p.id === id); if (!h || play.phase !== 'jogo' || stage.chase) return; play.slow = 1; stage.focus = h.root.position.clone(); stage.focus.y += .9; stage.cheer = 1; sfx('cheer'); }
+// Reação em cima da cabeça de quem mandou
+function say(id, emoji) { const h = stage && play.phase === 'jogo' && heroesIn(stage.set).find(h => h.p.id === id); if (!h) return; const s = bubble(emoji); s.position.y = (h.tag?.position.y ?? 3) + 1.1; s.scale.setScalar(.01); if (h.say) h.root.remove(h.say); h.root.add(s); h.say = s; s.userData.at = stage.t; (play.saying ??= new Set()).add(h); }
+function says() { for (const h of play.saying ?? []) { const e = stage.t - h.say.userData.at; h.say.scale.setScalar(Math.min(1, e * 6) * 1.5); if (e > 2) { h.root.remove(h.say); h.say.material.map.dispose(); h.say.material.dispose(); h.say = null; play.saying.delete(h); } } }
 
 // ---------- tutorial ----------
 export let touch = matchMedia('(pointer: coarse)').matches;

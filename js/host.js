@@ -1,6 +1,6 @@
 // O anfitrião: sorteia, marca o tempo, soma pontos e avisa todo mundo.
 import { MODES, GAMES, SURVIVAL, LIVE, PUSHY, FINISH, EMOTES, introOf, scoreRound, finalRank, cleanName, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS, TRAILS_MAX, DANCES_MAX, KARTS_MAX, BUDDIES } from './rules.js';
-import { simulate, autopilot } from './bots.js';
+import { attempt, autopilot, SKILLS } from './bots.js';
 import { createGame, rivals, raceScore, progressOf } from './games.js';
 
 const GHOST = 'robo-bomba';
@@ -11,7 +11,7 @@ const nums = (d, max) => Array.isArray(d) && d.length > 0 && d.length <= max && 
 export class Host {
   constructor(emit, { rand = Math.random, sendTo = () => {}, owner = 'eu' } = {}) {
     this.emit = m => { if (!this.hush) emit(m); }; this.sendTo = sendTo; this.rand = rand; this.owner = owner;
-    this.players = new Map(); this.mode = 'minigames'; this.rounds = MODES.minigames.rounds; this.pool = [...GAMES]; this.played = [];
+    this.players = new Map(); this.mode = 'minigames'; this.rounds = MODES.minigames.rounds; this.pool = [...GAMES]; this.played = []; this.skill = 1;
     this.phase = 'lobby'; this.clock = 0; this.queue = []; this.paused = false; this.results = new Map(); this.last = new Map();
   }
   // Relógio próprio: os avisos andam juntos e dá para pausar o treino.
@@ -67,7 +67,7 @@ export class Host {
     if (this.bomb?.holder === id) this.round.game === 'pegabomba' ? this.passTag() : this.passBomb();
     this.checkAllIn();
   }
-  lobby() { this.emit({ type: 'lobby', players: this.rows(), rounds: this.rounds, mode: this.mode, pool: this.pool.length, bots: [...this.players.values()].filter(p => p.bot).length, owner: this.owner }); }
+  lobby() { this.emit({ type: 'lobby', players: this.rows(), rounds: this.rounds, mode: this.mode, pool: this.pool.length, bots: [...this.players.values()].filter(p => p.bot).length, skill: this.skill, owner: this.owner }); }
   setRounds(n) {
     if (this.phase !== 'lobby' || !Number.isInteger(n)) return;
     this.rounds = Math.max(1, Math.min(MAX_ROUNDS, n)); this.lobby();
@@ -80,6 +80,7 @@ export class Host {
     if (this.phase !== 'lobby') return;
     const ok = GAMES.filter(g => list.includes(g)); this.pool = ok.length ? ok : [...GAMES]; this.lobby();
   }
+  setSkill(n) { if (this.phase !== 'lobby' || !SKILLS[n]) return; this.skill = n; this.lobby(); }
   setBots(n) {
     if (this.phase !== 'lobby') return;
     const bots = [...this.players.values()].filter(p => p.bot), want = Math.max(0, Math.min(n, MAX_PLAYERS - (this.players.size - bots.length)));
@@ -153,7 +154,7 @@ export class Host {
   // ---------- robôs ----------
   // Nos jogos em que um não atrapalha o outro, o robô joga escondido e a gente mostra a gravação no tempo certo.
   playBot(p, intro, slot, slots) {
-    const { frames, result, at } = simulate({ ...this.round, slot, slots, color: p.color }, this.rand), n = this.round.n;
+    const { frames, result, at } = attempt({ ...this.round, slot, slots, color: p.color }, this.rand, this.skill), n = this.round.n;
     this.future.set(p.id, result);
     for (const f of frames) this.after(intro + f.t, () => this.receive(p.id, { type: 'pos', n, d: f.d }));
     this.after(intro + at + 0.05, () => this.receive(p.id, { type: 'result', n, ...result }));
@@ -161,7 +162,7 @@ export class Host {
   // Nos outros, ele joga ao vivo: vê onde estão os outros, empurra e é empurrado.
   startLive(field, intro) {
     this.live = new Map();
-    field.forEach((p, slot) => { if (p.bot) this.live.set(p.id, { p, g: createGame({ ...this.round, me: p.id, slot, slots: field.length, color: p.color }), drive: autopilot(this.round, this.rand), sentAt: 0, said: '' }); });
+    field.forEach((p, slot) => { if (p.bot) this.live.set(p.id, { p, g: createGame({ ...this.round, me: p.id, slot, slots: field.length, color: p.color }), drive: autopilot(this.round, this.rand, this.skill), sentAt: 0, said: '' }); });
     if (this.live.size) this.after(intro, () => { this.liveOn = true; });
   }
   tick(dt, now) {

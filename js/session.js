@@ -46,7 +46,7 @@ export class Session {
     if (m.type === 'welcome') { this.me = m.id; return; }
     if (m.players) this.players = m.players;
     if (m.owner) this.owner = m.owner;
-    if (m.mode) this.mode = m.mode; if (m.rounds) this.rounds = m.rounds;
+    if (m.skill != null) this.skill = m.skill; if (m.mode) this.mode = m.mode; if (m.rounds) this.rounds = m.rounds;
     if (m.type === 'lobby') { this.phase = 'lobby'; this.n = 0; }
     if (m.type === 'round') { this.phase = 'round'; this.n = m.n; this.total = m.total; }
     if (m.type === 'wait') { this.phase = m.over ? 'end' : 'round'; this.n = m.n; this.total = m.total; }
@@ -101,7 +101,7 @@ export class Session {
     try { room = await openRoom(this.doors(), { code: this.code, gen }); } catch { return false; }
     if (this.closed) { room.close(); return true; }
     const playing = this.phase !== 'lobby', n = playing ? Math.min(this.total ?? 1, this.scored === this.n ? this.n + 1 : this.n) : 0, done = playing && this.scored === this.n && this.n >= this.total;
-    this.gen = gen; this.serve(room, me); this.host.takeOver({ players: this.players, mode: this.mode, rounds: playing ? this.total : this.rounds, n: done ? 0 : n, me });
+    this.gen = gen; this.serve(room, me); this.host.skill = this.skill ?? 1; this.host.takeOver({ players: this.players, mode: this.mode, rounds: playing ? this.total : this.rounds, n: done ? 0 : n, me });
     if (!playing || done) { for (const p of [...this.host.players.values()]) if (p.gone) this.host.players.delete(p.id); this.on.state('ok'); this.host.toLobby(); return true; }
     // espera os outros voltarem por alguns segundos e continua
     const need = this.players.filter(p => !p.bot && !p.gone && p.id !== me).length - 1;

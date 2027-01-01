@@ -18,12 +18,13 @@ function make() {
   };
 }
 // Arquibancada reta no fundo da arena. Devolve a função que a anima.
-export function stands(st, { x = 0, y = -.3, z = -6, w = 9, rows = 3, turn = 0, color = '#7f6bff' } = {}) {
+export function stands(st, { x = 0, y = -.3, z = -6, w = 9, rows = 3, turn = 0, color = '#7f6bff', haze = null, fog = .42 } = {}) {
+  const mist = haze && new T.Color(haze), far = c => { const k = new T.Color(c); return mist ? k.lerp(mist, fog) : k; }; if (mist) color = '#' + far(color).getHexString();
   if (!body) make();
-  const key = [w, rows, color].join(); if (!benches.has(key)) { const p = new Part(); for (let r = 0; r < rows; r++) p.add(G.box(w + .6, .5, .78, .08), r % 2 ? '#ffffff' : color, [0, r * .5, -r * .78]); p.add(G.box(w + .9, .35, rows * .78 + .5, .1), '#4a3a9e', [0, -.35, -(rows - 1) * .39]); benches.set(key, p.build()); }
+  const key = [w, rows, color, haze].join(); if (!benches.has(key)) { const p = new Part(); for (let r = 0; r < rows; r++) p.add(G.box(w + .6, .5, .78, .08), r % 2 ? '#' + far('#ffffff').getHexString() : color, [0, r * .5, -r * .78]); p.add(G.box(w + .9, .35, rows * .78 + .5, .1), '#' + far('#4a3a9e').getHexString(), [0, -.35, -(rows - 1) * .39]); benches.set(key, p.build()); }
   const g = new T.Group(); g.add(meshOf(benches.get(key))); g.position.set(x, y, z); g.rotation.y = turn;
   const per = Math.floor(w / .74), m = new T.InstancedMesh(body, mat, per * rows), at = new T.Matrix4(); m.userData.crowd = true;
-  for (let r = 0, i = 0; r < rows; r++) for (let k = 0; k < per; k++, i++) { const s = .82 + ((k * 7 + r * 13) % 5) * .07; at.makeScale(s, s, s).setPosition((k - (per - 1) / 2) * .74 + (r % 2 ? .2 : -.1), r * .5 + .25, -r * .78 + .05); m.setMatrixAt(i, at); m.setColorAt(i, new T.Color(COLORS[(k * 5 + r * 3 + (k * r) % 4) % COLORS.length])); }
+  for (let r = 0, i = 0; r < rows; r++) for (let k = 0; k < per; k++, i++) { const s = .82 + ((k * 7 + r * 13) % 5) * .07; at.makeScale(s, s, s).setPosition((k - (per - 1) / 2) * .74 + (r % 2 ? .2 : -.1), r * .5 + .25, -r * .78 + .05); m.setMatrixAt(i, at); m.setColorAt(i, far(COLORS[(k * 5 + r * 3 + (k * r) % 4) % COLORS.length])); }
   g.add(m); st.set.add(g); wild.value = 0;
   return dt => { clock.value = st.t; st.cheer = Math.max(0, (st.cheer ?? 0) - dt * .45); wild.value += (Math.min(1, st.cheer) - wild.value) * Math.min(1, dt * 6); };
 }

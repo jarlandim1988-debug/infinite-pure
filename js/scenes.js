@@ -2,15 +2,13 @@
 import * as T from '../vendor/three.js';
 import { Hero, HEROES, COLORS } from './heroes.js';
 import { prop, island } from './props.js';
-import { actor, label, isCalm } from './stage.js';
+import { actor, label, bubble, isCalm } from './stage.js';
 import { sky } from './arenas.js';
 import { stands } from './crowd.js';
 import { kartModel } from './karts.js';
 
 const own = m => { m.userData.own = true; return m; }, ease = (dt, k) => 1 - Math.exp(-dt * k);
 const PARTY = ['#ffd21f', '#ff3d8b', '#38b6ff', '#2fe04f', '#ffffff'];
-// Balão com emoji que sobe da cabeça de quem mandou a reação
-function bubble(e) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.strokeStyle = '#1c1230'; x.lineWidth = 8; x.beginPath(); x.arc(64, 56, 46, 0, 7); x.fill(); x.stroke(); x.beginPath(); x.moveTo(50, 98); x.lineTo(64, 122); x.lineTo(78, 98); x.fill(); x.stroke(); x.fillRect(50, 88, 28, 12); x.font = '54px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1c1230'; x.fillText(e, 64, 60); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const s = own(new T.Sprite(new T.SpriteMaterial({ map, depthTest: false, toneMapped: false }))); s.renderOrder = 12; return s; }
 
 export function homeScene(st, look) {
   st.clear(); st.set.add(island(13, 6.4, '#ff9ecb', '#ff86bb', { side: '#c92a72' })); const clouds = sky(st, [['palmeira', -6.1, .9, 1.3], ['presente', 5.9, 1.4, 1.1], ['arvore', 6.3, -1.4, 1.1]]), people = stands(st, { z: -4.6, y: .1, w: 12, rows: 4, color: '#8a5cff' });

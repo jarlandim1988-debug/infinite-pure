@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Host } from '../js/host.js'; import { buildMatch, rng, GAMES, SURVIVAL, LIVE, TIMES, introOf, EMOTES } from '../js/rules.js';
+import { Host } from '../js/host.js'; import { attempt, autopilot } from '../js/bots.js'; import { createGame, rivals } from '../js/games.js'; import { buildMatch, rng, GAMES, SURVIVAL, LIVE, TIMES, introOf, EMOTES } from '../js/rules.js';
 const make = (t, n = 3, { rounds = 10, pool, seed = 1 } = {}) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
   const log = [], mail = [], h = new Host(m => log.push(m), { rand: rng(seed), owner: 'p0', sendTo: (id, m) => mail.push([id, m]) });
@@ -127,4 +127,9 @@ test('corrida: robôs correm ao vivo, usam itens e recebem os atos das pessoas',
   const pos = log.filter(m => m.type === 'pos' && m.id === bot), acts = () => log.filter(m => m.type === 'act'); assert.ok(pos.length > 60); assert.ok(pos.at(-1).d[3] > 100, 'andou'); assert.equal(pos.at(-1).d.length, 6);
   h.receive('eu', { type: 'pos', n: 1, d: [0, 0, 0, -12, 0, 0] }); tick(.1); const before = acts().length; h.receive('eu', { type: 'act', n: 1, d: [4] }); h.receive('eu', { type: 'act', n: 1, d: [1, 2, 3, 4, 5, 6] }); h.receive('eu', { type: 'act', n: 1, d: [] }); assert.equal(acts().length, before + 1); tick(.2); assert.ok([...h.live.values()].some(b => b.g.tiny > 0), 'o raio pegou os robôs da frente');
   tick(125); assert.equal(h.phase, 'end'); assert.ok(acts().length > 8); assert.deepEqual(acts().map(a => a.k), acts().map((_, i) => i + 1)); assert.ok(log.findLast(m => m.type === 'scores').rows.some(r => r.score > 500));
+});
+
+test('robôs: os difíceis vencem os fáceis na maioria das vezes', () => {
+  const wins = {}; for (const game of ['esmaga', 'mira', 'pula', 'contas']) { let k = 0; for (let seed = 0; seed < 30; seed++) { const round = { game, seed, speed: 1, mods: [] }, a = attempt(round, rng(seed + 1), 2).result, b = attempt(round, rng(seed + 501), 0).result; k += a.failed !== b.failed ? !a.failed : a.score > b.score; } wins[game] = k; } console.log(JSON.stringify(wins)); for (const k of Object.values(wins)) assert.ok(k >= 20);
+  for (const game of ['empurra', 'desvia']) { let hard = 0; for (let seed = 0; seed < 14; seed++) { const P = [0, 1, 2, 3].map(slot => { const round = { game, seed, speed: 1, mods: [], slot, slots: 4, color: slot }; return { g: createGame(round), d: autopilot(round, rng(seed * 9 + slot), slot % 2 ? 2 : 0) }; }), seen = {}; for (let t = 0; t < 40 && P.filter(x => !x.g.done).length > 1; t += 1 / 60) for (const x of P) { if (x.g.done) continue; x.g.rivals = rivals(game, P.filter(o => o !== x && seen[o.g.color ?? P.indexOf(o)]).map(o => ({ color: P.indexOf(o), d: seen[P.indexOf(o)], out: o.g.done }))); x.g.update(1 / 60, x.d(x.g)); for (const h of x.g.hits?.splice(0) ?? []) P[h.to].g.hit({ from: P.indexOf(x), d: h.d }); seen[P.indexOf(x)] = x.g.snap(); } const time = k => P.filter((_, i) => i % 2 === k).reduce((n, x) => n + x.g.t, 0); hard += time(1) >= time(0); } console.log(game, 'difíceis duraram mais em', hard, 'de 14'); assert.ok(hard >= 7, game + ' ' + hard); }
 });

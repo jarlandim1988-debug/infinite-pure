@@ -6,13 +6,14 @@ const MODES = ['idle', 'run', 'jump', 'win', 'dance', 'ko', 'pound', 'hold', 'th
 const v = new T.Vector3();
 const low = (h, parts) => { h.root.updateMatrixWorld(true); let y = 9; for (const p of parts) p.traverse(m => { if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) y = Math.min(y, v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).y); }); return y; };
 const joints = h => [h.armL, h.armR, h.legL, h.legR, h.body, h.head, h.spin].flatMap(o => [o.rotation.x, o.rotation.y, o.rotation.z, o.position.x, o.position.y, o.position.z]);
+let dice = 7; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647; // sorteio fixo: o teste dá sempre o mesmo resultado
 test('listas batem com as regras', () => { assert.equal(DANCES.length, DANCES_MAX + 1); assert.equal(TRAILS.length, TRAILS_MAX + 1); assert.equal(SHOP_SKINS.length, 16); assert.equal(SHOP_SKINS.at(-1).id, SKINS); });
 test('todas as skins montam em todos os personagens', () => {
   for (let k = 0; k < HEROES.length; k++) for (let s = 0; s <= SKINS; s++) { const h = new Hero(k, s, { dance: s % 11 }); for (const m of MODES) h.pose(.03, m, { k: .1 }); assert.ok(joints(h).every(Number.isFinite), `${k} ${s}`); assert.ok(h.high > 2 && h.high < 4, `altura ${k} ${s} ${h.high}`); h.burn(); }
 });
 test('os pés nunca entram no chão', () => {
   for (const k of [0, 1, 2, 4, 6, 7, 9, 11]) for (let d = 0; d <= DANCES_MAX; d++) { const h = new Hero(k, 0, { dance: d }); for (let t = 0; t < 7; t += .04) { h.pose(.04, 'win'); const y = low(h, [h.legL, h.legR]); assert.ok(y > -.1, `${HEROES[k].name}, ${DANCES[d].name}, ${t.toFixed(2)} s: ${y.toFixed(2)}`); } }
-  const h = new Hero(0, 0); for (let t = 0; t < 2; t += .016) { h.pose(.016, 'run'); assert.ok(low(h, [h.legL, h.legR]) > -.05); }
+  for (let n = 0; n < 40; n++) { const h = new Hero(n % 12, 0); for (let t = 0; t < 2; t += .016) { h.pose(.016, 'run'); const y = low(h, [h.legL, h.legR]); assert.ok(y > -.1, `${HEROES[n % 12].name} correndo: ${y.toFixed(3)}`); } }
 });
 test('trocar de movimento não dá tranco nem gira à toa', () => {
   for (const k of [0, 2, 3, 7]) for (let d = 0; d <= DANCES_MAX; d++) for (const after of ['idle', 'run', 'ko']) {

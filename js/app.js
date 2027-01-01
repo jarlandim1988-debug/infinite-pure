@@ -1,5 +1,5 @@
 // Liga tudo: telas, sessão (sala ou treino), partida e resultados.
-import { $, h, icon, toast, ask } from './dom.js';
+import { $, h, icon, toast, ask, store } from './dom.js';
 import { me, stats, save, look, myName, setName, face } from './me.js';
 import { Session } from './session.js';
 import { ERRORS } from './net.js';
@@ -77,14 +77,14 @@ function floatEmoji(id, e) { const p = session?.players.find(p => p.id === id); 
 const busy = text => { for (const id of ['create', 'practice', 'invited']) $(id).disabled = !!text; $('joinForm').lastElementChild.disabled = !!text; $('error').textContent = ''; $('error').classList.toggle('busy', !!text); if (text) $('error').textContent = text; };
 function named() { if (myName().trim()) return true; $('error').textContent = 'Escreva seu nome para os amigos te reconhecerem.'; $('name').focus(); sfx('no'); return false; }
 const fail = why => { busy(''); $('error').textContent = window.claude && why === 'server' ? 'Esta é a prévia: aqui só dá para treinar com robôs. As salas funcionam no site.' : ERRORS[why] ?? ERRORS.server; sfx('no'); };
-async function create() { if (!named()) return; sfx('tap'); busy('Abrindo a sala...'); try { begin(await Session.create(look, on)); busy(''); if (held) { drawLobby(held); held = null; } } catch (e) { end(); fail(e); } }
+async function create() { if (!named()) return; sfx('tap'); busy('Abrindo a sala...'); try { begin(await Session.create(look, on)); session.host.skill = { 0: 0, 2: 2 }[store.get('ip-robos')] ?? 1; busy(''); if (held) { drawLobby(held); held = null; } } catch (e) { end(); fail(e); } }
 async function enter(code) {
   if (!named()) return; if (code.length !== 4) { $('error').textContent = 'O código tem 4 letras.'; $('code').focus(); return sfx('no'); } sfx('tap'); busy('Procurando a sala...');
   try { begin(await Session.enter(code, look, on)); busy(''); if (held) { const m = held; held = null; hear(m); } history.replaceState(history.state, '', location.pathname + location.search); invited(); } catch (e) { end(); fail(e); }
 }
 function practice(only) {
   sfx('tap'); end(); solo = only ?? null; begin(Session.practice(look, on, 3)); held = null;
-  if (solo) session.host.startOnly(solo); else session.host.lobby();
+  session.host.skill = { 0: 0, 2: 2 }[store.get('ip-robos')] ?? 1; if (solo) session.host.startOnly(solo); else session.host.lobby();
 }
 function invited() { const c = cleanCode(location.hash), ok = c.length === 4; $('invited').hidden = !ok; $('invited').textContent = `Entrar na sala ${c}`; $('create').classList.toggle('yellow', !ok); $('create').classList.toggle('white', ok); if (ok) $('code').value = c; }
 

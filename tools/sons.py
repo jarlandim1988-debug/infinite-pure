@@ -39,7 +39,13 @@ def make(f):
     if name.startswith('v_'): write(name, fade(level(trim(x, -38, .08), -16, .35)), '64k'); return name, [name + '.mp3'], len(x) / SR
     x = trim(x, -40); x = x[:int(LONGEST.get(name, 3) * SR)]; write(name, fade(level(x, QUIET.get(name, -18 if name.startswith('c_') else -17)), b=.08), '64k'); return name, [name + '.mp3'], round(len(x) / SR, 2)
 
+def croak():
+    """O coaxar do sapo, feito aqui mesmo: duas rajadas graves."""
+    t = np.arange(int(.2 * SR)) / SR; rng = np.random.default_rng(3); one = np.sign(np.sin(2 * np.pi * (150 - 120 * t) * t)) * (.5 + .5 * np.sign(np.sin(2 * np.pi * 42 * t))) + rng.normal(0, .15, len(t)); k = np.hanning(33); one = np.convolve(one * np.minimum(1, t * 60) * np.exp(-t * 7), k / k.sum(), 'same')
+    x = np.concatenate([one, np.zeros(int(.07 * SR)), one * 1.1])[:, None]; write('c_11', fade(level(x, -18)), '64k'); return 'c_11', ['c_11.mp3'], .47
+
 with ThreadPoolExecutor(3) as p: done = sorted(p.map(make, sorted(f for f in os.listdir(SRC) if f.endswith('.mp3'))))
+if not any(n == 'c_11' for n, _, _ in done): done = sorted(done + [croak()])
 with open(os.path.join(ROOT, 'js', 'sounds.js'), 'w') as o:
     o.write('// Gerado por tools/sons.py. Arquivos de som que existem em audio/; o que faltar aqui toca no sintetizador.\n// nome: [arquivo, volume, início da repetição, fim da repetição]\nexport const SOUNDS = {\n' + ''.join(f'  {n}: {json.dumps(v)},\n' for n, v, _ in done) + '};\n')
 print(len(done), 'sons', sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'KB'); print([(n, v[2:], q) for n, v, q in done if len(v) > 2])

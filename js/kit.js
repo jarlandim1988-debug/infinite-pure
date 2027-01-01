@@ -12,7 +12,7 @@ export const body = (round, at = spot(round)) => ({ ...at, vx: 0, vy: 0, kx: 0, 
 
 // Um passo de quem anda livre. Cada aparelho move só o próprio personagem; os outros chegam em g.rivals.
 export function walk(g, input, dt, { max = 600, grip = 20, walls = FIELD, push = true, mods = [], rivals = g.rivals } = {}) {
-  const p = g.p, sign = mods.includes('invertido') ? -1 : 1, ice = mods.includes('gelo');
+  const p = g.p, sign = mods.includes('invertido') ? -1 : 1, ice = mods.includes('gelo'); max *= input.pace ?? 1;
   if (g.pend) { g.event = g.pend; g.pend = null; }
   p.wait = Math.max(0, p.wait - dt); p.stun = Math.max(0, p.stun - dt);
   let wx = 0, wy = 0;
@@ -24,7 +24,9 @@ export function walk(g, input, dt, { max = 600, grip = 20, walls = FIELD, push =
   if (!Number.isFinite(wx + wy)) wx = wy = 0;
   const len = Math.hypot(wx, wy); if (len > 1) { wx /= len; wy /= len; }
   if (len > 0.25) { const l = Math.min(1, len); p.fx = wx / l; p.fy = wy / l; }
-  if (push && (input.presses || input.confirm) && !p.wait && !p.stun) { p.dash = DASH.time; p.wait = DASH.wait; p.met.clear(); p.ax = p.fx; p.ay = p.fy; g.event = 'dash'; }
+  if (push && (input.presses || input.confirm) && !p.wait && !p.stun) { p.dash = DASH.time; p.wait = DASH.wait; p.met.clear(); p.ax = p.fx; p.ay = p.fy; g.event = 'dash';
+    // ajuda na mira: se tem alguém perto e mais ou menos na frente, o encontrão vai nele
+    let near = 215; for (const o of rivals ?? []) { const x = o.x - p.x, y = o.y - p.y, d = Math.hypot(x, y) || 1; if (o.state < STATE.out && d < near && (x * p.fx + y * p.fy) / d > 0.35) { near = d; p.ax = x / d; p.ay = y / d; } } }
   if (p.dash > 0) { p.dash -= dt; p.vx = p.ax * DASH.speed; p.vy = p.ay * DASH.speed; if (p.dash <= 0) { p.vx *= 0.4; p.vy *= 0.4; } }
   else { const q = Math.min(1, (ice ? 3 : grip) * dt), go = p.stun ? max * 0.2 : max; p.vx += (wx * go - p.vx) * q; p.vy += (wy * go - p.vy) * q; }
   const fade = Math.exp(-3.5 * dt); p.kx *= fade; p.ky *= fade;

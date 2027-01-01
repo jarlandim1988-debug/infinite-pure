@@ -9,7 +9,7 @@ import { HALF } from './track.js';
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), lim = (v, k = 1) => Math.max(-k, Math.min(k, v));
 function racer(g, r, m) {
   const T = g.T, p = g.p, all = g.rivals, bend = (from, to) => { let s = 0; for (let i = from; i <= to; i++) s += T.bend[(g.i + i) % T.n]; return s / (to - from + 1); }, gap = s => ((s - g.i) % T.n + T.n) % T.n;
-  if (!m.max) { m.max = g.max * (.84 + r() * .11); m.lane = (r() - .5) * 3.4; m.skill = r(); m.press = r() < .45 ? 2.68 + r() * .25 : r() < .25 ? 1.8 + r() * .7 : 9; m.next = 0; m.oops = 7 + r() * 9; m.dx = 0; m.to = m.lane; m.saw = new Map(); }
+  if (!m.max) { m.max = g.max * (.84 + r() * .11) * (m.gift ?? 1); m.lane = (r() - .5) * 3.4; m.skill = r(); m.press = r() < .45 ? 2.68 + r() * .25 : r() < .25 ? 1.8 + r() * .7 : 9; m.next = 0; m.oops = 7 + r() * 9; m.dx = 0; m.to = m.lane; m.saw = new Map(); }
   if (!g.started) { if (g.t < m.press) return {}; m.press = 9; return { item: true }; }
   if (g.t >= m.next) {
     m.next = g.t + .12 + r() * .12; const turn = bend(12, 22); let mean = g.prog, to = m.lane * .6 + (m.skill > .3 && !m.slide && Math.abs(turn) > .03 && Math.abs(bend(0, 6)) < .02 ? -lim(turn * 30) * 2.2 : lim(bend(6, 16) * 20) * 1.3); // abre antes da curva e fecha nela
@@ -43,8 +43,8 @@ function wise(g, m, long, all) {
 export const PILOTS = {
   desvia(g, r, m) {
     if (g.t >= (m.next ?? 0)) {
-      m.next = g.t + 0.12 + r() * 0.16;
-      const near = g.drops.filter(d => d.t < g.t - 0.15 && d.land > g.t && d.land - g.t < 0.95), p = g.p;
+      const slow = m.slow ?? 1; m.next = g.t + (0.12 + r() * 0.16) * slow;
+      const near = g.drops.filter(d => d.t < g.t - 0.15 * slow * slow && d.land > g.t && d.land - g.t < 0.95), p = g.p;
       if (near.some(d => Math.hypot(d.x - p.x, d.y - p.y) < d.r + p.r + 15)) {
         let best = -1e9;
         for (let i = 0; i < 14; i++) { const a = r() * 6.28, l = 80 + r() * 170, x = Math.max(60, Math.min(940, p.x + Math.cos(a) * l)), y = Math.max(60, Math.min(700, p.y + Math.sin(a) * l)); const v = Math.min(200, ...near.map(d => Math.hypot(d.x - x, d.y - y))) - l * 0.15; if (v > best) { best = v; m.to = { x, y }; } }
@@ -53,7 +53,7 @@ export const PILOTS = {
     return m.to ?? {};
   },
   pega(g, r, m) {
-    if (g.t >= (m.next ?? 0)) { m.next = g.t + 0.25 + r() * 0.35; const c = g.items.filter(i => g.live(i) && !i.fake).sort((a, b) => Math.hypot(a.x - g.p.x, a.y - g.p.y) - Math.hypot(b.x - g.p.x, b.y - g.p.y))[0]; m.to = c && { x: c.x, y: c.y }; }
+    if (g.t >= (m.next ?? 0)) { m.next = g.t + (0.25 + r() * 0.35) * (m.slow ?? 1); const c = g.items.filter(i => g.live(i) && !i.fake).sort((a, b) => Math.hypot(a.x - g.p.x, a.y - g.p.y) - Math.hypot(b.x - g.p.x, b.y - g.p.y))[0]; m.to = c && { x: c.x, y: c.y }; }
     return m.to ?? {};
   },
   pula(g, r, m) {
@@ -76,7 +76,7 @@ Object.assign(PILOTS, {
   contas(g, r, m) { return PILOTS.bandeiras(g, r, m); },
   corcerta(g, r, m) {
     const w = g.wave;
-    if (w !== m.w) { m.w = w; m.go = w.t + 0.25 + r() * 0.5; const own = w.tiles.map((c, i) => [c, i]).filter(q => q[0] === w.target).map(([, i]) => ({ x: (i % 5 + 0.3 + r() * 0.4) * 200, y: (Math.floor(i / 5) + 0.3 + r() * 0.4) * 190 })), d = q => Math.hypot(q.x - g.p.x, q.y - g.p.y); m.next = own.sort((a, b) => d(a) - d(b))[r() < 0.93 ? 0 : own.length - 1]; if (r() < 0.05) m.next = { x: r() * 1000, y: r() * 760 }; }
+    if (w !== m.w) { m.w = w; m.go = w.t + (0.25 + r() * 0.5) * (m.slow ?? 1); const own = w.tiles.map((c, i) => [c, i]).filter(q => q[0] === w.target).map(([, i]) => ({ x: (i % 5 + 0.3 + r() * 0.4) * 200, y: (Math.floor(i / 5) + 0.3 + r() * 0.4) * 190 })), d = q => Math.hypot(q.x - g.p.x, q.y - g.p.y); m.next = own.sort((a, b) => d(a) - d(b))[r() < 0.93 ? 0 : own.length - 1]; if (r() < 0.05) m.next = { x: r() * 1000, y: r() * 760 }; }
     if (g.t > m.go) m.to = m.next; return m.to ?? {};
   },
   batatinha(g, r, m) { const near = g.turns.find(w => g.t < w.end); if (near !== m.w) { m.w = near; m.stop = near && near.t + (r() < 0.12 ? 0.6 : r() * 0.22 - 0.25); m.wake = 0.1 + r() * 0.35; m.from = g.t; } return { hold: g.t > m.from + m.wake && (!near || g.t < m.stop) }; },
@@ -87,7 +87,7 @@ const quizBot = (g, r, m) => PILOTS.bandeiras(g, r, m);
 Object.assign(PILOTS, {
   cortrocada: quizBot, letra: quizBot,
   bolas(g, r, m) {
-    if (g.t < (m.next ?? 0)) return m.to ?? {}; m.next = g.t + 0.1 + r() * 0.12; const p = g.p, risk = (x, y) => { let v = Math.hypot(x - 500, y - 380) * 0.12; for (const b of g.balls) { if (!g.live(b)) continue; const [bx, by] = g.at(b), along = b.dir === 0 ? x - bx : b.dir === 1 ? bx - x : b.dir === 2 ? y - by : by - y, off = Math.abs((b.dir < 2 ? y : x) - b.lane); if (along > -90 && along < 620 && off < b.r + p.r + 35) v += (900 - along) * (1 - off / 240); } return v; };
+    if (g.t < (m.next ?? 0)) return m.to ?? {}; m.next = g.t + (0.1 + r() * 0.12) * (m.slow ?? 1) ** 2; const p = g.p, risk = (x, y) => { let v = Math.hypot(x - 500, y - 380) * 0.12; for (const b of g.balls) { if (!g.live(b)) continue; const [bx, by] = g.at(b), along = b.dir === 0 ? x - bx : b.dir === 1 ? bx - x : b.dir === 2 ? y - by : by - y, off = Math.abs((b.dir < 2 ? y : x) - b.lane); if (along > -90 && along < 620 && off < b.r + p.r + 35) v += (900 - along) * (1 - off / 240); } return v; };
     let best = risk(p.x, p.y) - 25; m.to = { x: p.x, y: p.y }; for (let i = 0; i < 12; i++) { const a = r() * 6.28, l = 70 + r() * 190, x = Math.max(55, Math.min(945, p.x + Math.cos(a) * l)), y = Math.max(55, Math.min(705, p.y + Math.sin(a) * l)), v = risk(x, y) + l * 0.2; if (v < best) { best = v; m.to = { x, y }; } } return m.to;
   },
   entrega(g, r, m) { if (g.t < (m.next ?? 0.3)) return m.to ?? {}; m.next = g.t + 0.2 + r() * 0.3; const [x, y] = g.carry ? HOUSES[g.job.house] : [g.job.x, g.job.y]; return m.to = { x, y }; },
@@ -168,7 +168,15 @@ const SHOVERS = new Set(['desvia', 'corcerta', 'bolas', 'pega', 'entrega'].filte
 const NONE = { dx: 0, dy: 0, x: null, y: null, presses: 0 };
 
 // Controle automático: a demonstração do tutorial e os robôs ao vivo.
-export function autopilot(round, rand = Math.random) { const m = { sign: 1 }; return g => ({ ...NONE, ...((SHOVERS.has(round.game) && shove(g, rand, m)) || PILOTS[round.game]?.(g, rand, m)) }); }
+// skill: 0 fácil, 1 normal, 2 difícil
+export const SKILLS = ['Fácil', 'Normal', 'Difícil'];
+export function autopilot(round, rand = Math.random, skill = 1) {
+  const m = { sign: 1, gift: [0.93, 1, 1.05][skill], slow: [1.9, 1, 0.75][skill] }, pace = [0.8, 1, 1.07][skill];
+  return g => { const i = { ...NONE, pace, ...((SHOVERS.has(round.game) && shove(g, rand, m)) || PILOTS[round.game]?.(g, rand, m)) }; if (!skill && i.presses && PUSHY.has(round.game) && round.game !== 'pista' && rand() < 0.6) i.presses = 0; return i; };
+}
+const better = (a, b) => a.failed !== b.failed ? !a.failed : a.score > b.score;
+// Nos jogos em que ele joga escondido: o difícil fica com a melhor de três tentativas, e o fácil com a pior.
+export function attempt(round, rand, skill = 1) { let best = simulate(round, rand); for (let i = 0; i < 2 && skill !== 1; i++) { const r = simulate(round, rand); if (better(r.result, best.result) === (skill === 2)) best = r; } return best; }
 
 // Joga a rodada inteira de uma vez e devolve a gravação. Sem ninguém por perto: o que ele manda volta para ele mesmo.
 export function simulate(round, rand = Math.random) {

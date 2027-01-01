@@ -101,7 +101,7 @@ function movers(st, c, { scale = .62, px = X, pz = Z, base = () => 0, start = ()
 function field(st, c, colors, { scale = big(c) ? .78 : .62, decor = true } = {}) {
   const ice = c.round.mods.includes('gelo');
   if (colors) st.set.add(island(10, 7.6, ...(ice ? ['#d9f6ff', '#b5e6fa'] : colors)));
-  const clouds = sky(st, decor ? [['arvore', -6.6, -4.6, 1.1], ['arvore', 6.7, -4.4, 1.3], ['palmeira', -6.8, 3.6], ['presente', 6.7, 3.4, 1.1]] : []), people = stands(st, { z: -6.4, w: 9.5 });
+  const clouds = sky(st, decor ? [['arvore', -6.6, -4.6, 1.1], ['arvore', 6.7, -4.4, 1.3], ['palmeira', -6.8, 3.6], ['presente', 6.7, 3.4, 1.1]] : []), people = stands(st, { z: -6.4, w: 9.5, haze: INFO[c.round.game].sky, fog: .3 });
   st.look([0, .3, 0], [0, 1.2, 1], 11.2, 9.2);
   const m = movers(st, c, { scale });
   return { acts: m.acts, hit: m.hit, point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + FIELD.w / 2, y: p.z * 100 + FIELD.h / 2 }; }, walk(g, dt, ko) { clouds(st.t); people(dt); m.walk(g, dt, { ko }); } };
@@ -364,5 +364,11 @@ export const MOD_INFO = {
   gelo: { name: 'Gelo no chão', games: ['desvia', 'pega', 'corcerta', 'bolas', 'entrega'] },
   gigante: { name: 'Tudo gigante', games: ['desvia', 'pega', 'batata', 'naoaperta', 'esmaga', 'pula', 'equilibra', 'acha', 'mira', 'bolas', 'entrega'] },
 };
-export function openArena(st, ctx) { st.clear(); st.sway = ctx.round.mods.includes('girando'); return ARENAS[ctx.round.game](st, ctx); }
+// Onde fica a plateia nos jogos que não têm a própria
+const SEATS = { batata: { z: -7.4, w: 11 }, naoaperta: { z: -6.6, w: 11, rows: 4 }, esmaga: { z: -4.6, w: 13, rows: 4 }, equilibra: { z: -4.8, w: 14, rows: 5, y: -.6 }, conta: { z: -6.6 }, acha: { z: -6.2 }, mira: { z: -6.4, w: 13, rows: 4 }, bandeiras: { z: -3.4, w: 15, rows: 4 }, contas: { z: -3.4, w: 15, rows: 4 }, cortrocada: { z: -3.4, w: 15, rows: 4 }, letra: { z: -3.4, w: 15, rows: 4 }, memoria: { z: -6, w: 11 }, copos: { z: -4.8, w: 12, rows: 4 }, danca: { z: -5, w: 14, rows: 5 }, crono: { z: -4, w: 14, rows: 5 }, balao: { z: -4, w: 14, rows: 4 }, giragira: { z: -7.4, w: 12 }, pescaria: { z: -5.4, w: 14, rows: 4 }, batatinha: { z: -9.5, w: 11, rows: 4 } };
+const COLOR = ['#7f6bff', '#ff6fae', '#ffb13d', '#3dbdff', '#ff5a6e'];
+export function openArena(st, ctx) {
+  st.clear(); st.sway = ctx.round.mods.includes('girando'); const game = ctx.round.game, a = ARENAS[game](st, ctx), seat = SEATS[game]; if (!seat) return a;
+  const people = stands(st, { color: COLOR[game.length % 5], haze: INFO[game].sky, ...seat }), update = a.update; a.update = (g, dt) => { people(dt); update.call(a, g, dt); }; return a;
+}
 
