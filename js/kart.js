@@ -121,18 +121,23 @@ export function corrida({ seed, speed, track: k = 0, slot = 0, color = slot }) {
     const grip = Math.min(1, (ice ? 3.2 : g.drift ? 6 : 11) * dt); p.vx += (Math.sin(p.h) * p.v - p.vx) * grip; p.vz += (Math.cos(p.h) * p.v - p.vz) * grip;
     p.x += (p.vx + p.kx) * dt; p.z += (p.vz + p.kz) * dt; const fade = Math.exp(-6 * dt); p.kx *= fade; p.kz *= fade;
   }
-  // Onde cada rival deve estar agora: as posições chegam aos pulos, umas dez por segundo.
+  // Onde cada rival deve estar agora. As posições chegam aos pulos, umas dez por segundo, e às vezes atrasadas:
+  // a velocidade é a média das últimas, e uma posição atrasada não puxa o kart para trás.
   function watch(dt) {
     for (const r of g.rivals) {
-      let m = seen.get(r.color); if (!m) seen.set(r.color, m = { x: r.x, z: r.z, h: r.h, vx: 0, vz: 0, w: 0, rx: r.x, rz: r.z, rh: r.h, at: g.t });
+      let m = seen.get(r.color); if (!m) seen.set(r.color, m = { x: r.x, z: r.z, h: r.h, v: 0, vx: 0, vz: 0, w: 0, rx: r.x, rz: r.z, rh: r.h, far: 0, turn: 0, time: 0, got: g.t, at: g.t });
       if (r.x !== m.rx || r.z !== m.rz || r.h !== m.rh) {
-        const gap = Math.max(1 / 240, g.t - m.at), s = gap < .03 ? gap : clamp(gap, .06, .3), far = Math.hypot(r.x - m.rx, r.z - m.rz), fix = Math.min(1, g.max * 1.7 * s / Math.max(far, 1e-6)) / s;
-        if (far > 14) { m.x = r.x; m.z = r.z; m.vx = m.vz = 0; } else { m.vx += ((r.x - m.rx) * fix - m.vx) * .6; m.vz += ((r.z - m.rz) * fix - m.vz) * .6; }
-        m.w += (clamp(wrap(r.h - m.rh) / s, -3, 3) - m.w) * .6; m.rx = r.x; m.rz = r.z; m.rh = r.h; m.at = g.t;
+        const far = Math.hypot(r.x - m.rx, r.z - m.rz), gap = Math.max(1 / 240, g.t - m.got);
+        if (far > 14) { m.x = r.x; m.z = r.z; m.h = r.h; m.far = m.turn = m.time = m.v = m.w = 0; m.at = g.t; }
+        else {
+          m.far = m.far * .7 + far; m.turn = m.turn * .7 + wrap(r.h - m.rh); m.time = m.time * .7 + gap; m.v = Math.min(g.max * 1.6, m.far / m.time); m.w = clamp(m.turn / m.time, -3, 3);
+          m.at = g.t - clamp(((m.x - r.x) * Math.sin(r.h) + (m.z - r.z) * Math.cos(r.h)) / Math.max(m.v, 4), 0, .3) * .9;
+        }
+        m.rx = r.x; m.rz = r.z; m.rh = r.h; m.got = g.t;
       }
-      const age = g.t - m.at, a = Math.min(age, .25), k = 1 - Math.exp(-12 * dt); if (age > .35) { m.vx *= 1 - k; m.vz *= 1 - k; m.w *= 1 - k; }
-      m.x += m.vx * dt; m.z += m.vz * dt; m.x += (m.rx + m.vx * a - m.x) * k; m.z += (m.rz + m.vz * a - m.z) * k;
-      m.h += m.w * dt; m.h += wrap(m.rh + m.w * a - m.h) * k;
+      const k = 1 - Math.exp(-10 * dt), age = Math.min(g.t - m.at, .4), half = m.rh + m.w * age / 2, h = m.rh + m.w * age; if (g.t - m.got > .4) { m.v *= 1 - k; m.w *= 1 - k; }
+      m.vx = Math.sin(h) * m.v; m.vz = Math.cos(h) * m.v; m.x += m.vx * dt; m.z += m.vz * dt;
+      m.x += (m.rx + Math.sin(half) * m.v * age - m.x) * k; m.z += (m.rz + Math.cos(half) * m.v * age - m.z) * k; m.h += m.w * dt; m.h += wrap(h - m.h) * k;
     }
   }
   // Karts se empurram: cada aparelho só mexe no seu, então os dois se afastam.
