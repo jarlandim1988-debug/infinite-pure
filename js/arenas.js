@@ -72,6 +72,11 @@ function row(st, c, gap, z, scale, turn = 0) {
 const data = (c, h, g) => h.p.id === c.me.id ? g.snap() : c.peers[h.p.id];
 const big = c => c.round.mods.includes('gigante');
 
+// No celular em pé, a câmera chega mais perto e acompanha você para os lados: assim os personagens não ficam minúsculos.
+function closer(st, acts, dt, { full = 11.2, w = 8.2 } = {}) {
+  const b = st.canvas.parentNode, tall = b && b.clientHeight - st.under > b.clientWidth * .95, me = acts.find(h => h.mine)?.root.position, v = st.view; if (!me) return;
+  const want = tall ? w : full, room = tall ? (full - 1.2 - w) / 2 : 0, x = Math.max(-room, Math.min(room, me.x * .8)); v.w += (want - v.w) * ease(dt, 4); v.at = [v.at[0] + (x - v.at[0]) * ease(dt, 5), v.at[1], v.at[2]];
+}
 // Gente andando livre: posição, altura, pose, empurrões, rastro e quedas. Cada jogo diz onde fica cada coordenada.
 function movers(st, c, { scale = .62, px = X, pz = Z, base = () => 0, start = () => null } = {}) {
   const n = c.players.length, acts = c.players.map((p, i) => {
@@ -98,13 +103,13 @@ function movers(st, c, { scale = .62, px = X, pz = Z, base = () => 0, start = ()
   };
 }
 // Arena retangular de andar.
-function field(st, c, colors, { scale = big(c) ? .78 : .62, decor = true } = {}) {
+function field(st, c, colors, { scale = big(c) ? .78 : .62, decor = true, near = !['entrega', 'labirinto'].includes(c.round.game) } = {}) {
   const ice = c.round.mods.includes('gelo');
   if (colors) st.set.add(island(10, 7.6, ...(ice ? ['#d9f6ff', '#b5e6fa'] : colors)));
   const clouds = sky(st, decor ? [['arvore', -6.6, -4.6, 1.1], ['arvore', 6.7, -4.4, 1.3], ['palmeira', -6.8, 3.6], ['presente', 6.7, 3.4, 1.1]] : []), people = stands(st, { z: -6.4, w: 9.5, haze: INFO[c.round.game].sky, fog: .3 });
   st.look([0, .3, 0], [0, 1.2, 1], 11.2, 9.2);
   const m = movers(st, c, { scale });
-  return { acts: m.acts, hit: m.hit, point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + FIELD.w / 2, y: p.z * 100 + FIELD.h / 2 }; }, walk(g, dt, ko) { clouds(st.t); people(dt); m.walk(g, dt, { ko }); } };
+  return { acts: m.acts, hit: m.hit, point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + FIELD.w / 2, y: p.z * 100 + FIELD.h / 2 }; }, walk(g, dt, ko) { clouds(st.t); people(dt); m.walk(g, dt, { ko }); if (near) closer(st, m.acts, dt); } };
 }
 
 const ARENAS = {
@@ -354,7 +359,7 @@ ARENAS.memoria = (st, c) => {
   } };
 };
 // Junta os minigames de arenas2.js ao catálogo.
-const kit = { sky, row, field, movers, data, ease, own, disc, X, Z, board, MOVE, PUSH, PRESS };
+const kit = { sky, row, field, movers, closer, data, ease, own, disc, X, Z, board, MOVE, PUSH, PRESS };
 export const MORE = { ...install(kit), ...installBrawl(kit) };
 for (const [k, g] of Object.entries(MORE)) { INFO[k] = g; GUIDE[k] = { goal: g.goal, tip: g.tip, ...g.keys }; if (g.touch) TOUCH[k] = g.touch; ARENAS[k] = g.arena; }
 export const ROULETTE = Object.keys(INFO).filter(g => g !== 'corrida');

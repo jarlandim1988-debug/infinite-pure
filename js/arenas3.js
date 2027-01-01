@@ -11,7 +11,7 @@ const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas');
 const keep = {}; // geometrias e materiais que valem para todas as partidas
 const once = (k, make) => keep[k] ??= make();
 
-export function installBrawl({ sky, movers, ease, own, disc, X, Z, PUSH }) {
+export function installBrawl({ sky, movers, closer, ease, own, disc, X, Z, PUSH }) {
   const clockText = t => `Aguentou ${t.toFixed(1).replace('.', ',')} s`;
   // água com ondinhas, embaixo das ilhas
   const water = (st, y, color = '#2aa9ee', r = 60) => { const m = own(new T.Mesh(new T.CircleGeometry(r, 48), new T.MeshStandardMaterial({ color, roughness: .18, metalness: .05 }))); m.rotation.x = -H; m.position.y = y; m.receiveShadow = true; st.set.add(m); return m; };
@@ -29,7 +29,7 @@ export function installBrawl({ sky, movers, ease, own, disc, X, Z, PUSH }) {
           clouds(st.t); people(dt); sea.position.y = -2.6 + Math.sin(st.t * 1.3) * .08; const R = g.radius(g.t) / 100, soon = Math.min(R, g.radius(g.t + 1.7) / 100), q = g.center(g.t); a += g.spin(g.t) * dt;
           turn.position.set(X(q.x), 0, Z(q.y)); turn.rotation.y = -a; rock.scale.set(R, 1, R); risk.scale.setScalar(R); top.scale.setScalar(soon); risk.visible = R - soon > .03; risk.material.color.set(isCalm() || Math.sin(st.t * 18) > 0 ? '#ff2440' : '#ffffff');
           m.walk(g, dt, { ko: false, poses: (h, d) => d[2] < -20 || d[3] === 3 ? 'hurt' : null }); for (const h of m.acts) splash(st, h, -2.4, ['#ffffff', '#9fe0ff', '#4dbcf5'], c.sfx.splash); for (const h of m.acts) if (h.wet) h.root.visible = false;
-          const w = Math.max(6.6, R * 2 + 2), v = st.view; v.w += (w - v.w) * ease(dt, 1.5); v.h += (w * .92 - v.h) * ease(dt, 1.5); v.at = [X(q.x) * .6, .2, Z(q.y) * .6];
+          const tall = st.canvas.clientHeight > st.canvas.clientWidth * .95, w = Math.max(tall ? 5.4 : 6.6, R * 2 + (tall ? .9 : 2)), v = st.view; v.w += (w - v.w) * ease(dt, 1.5); v.h += (w * .92 - v.h) * ease(dt, 1.5); v.at = [X(q.x) * .6, .2, Z(q.y) * .6];
           c.hud(g.dead || g.drop ? 'SPLASH!' : risk.visible ? 'VAI ENCOLHER!' : '', '', g.dead || g.drop ? '#8fe0ff' : '#ff5a5a');
         } };
       } },
@@ -48,18 +48,18 @@ export function installBrawl({ sky, movers, ease, own, disc, X, Z, PUSH }) {
             f.setMatrixAt(i, at.compose(pos.set(x, e > fuse + 1.3 ? -99 : y, Z(q.y)), rot, one)); col.copy(PAL[l][(i % C + Math.floor(i / C)) % 2]); if (e >= 0) col.lerp(hot, Math.min(1, e / fuse) * .85); if (l > now) col.multiplyScalar(.72); f.setColorAt(i, col);
           } f.instanceMatrix.needsUpdate = f.instanceColor.needsUpdate = true; });
           m.walk(g, dt, { ko: false, poses: (h, d) => d[2] < -15 ? 'jump' : null }); for (const h of m.acts) { splash(st, h, -Y * levels - .9, ['#ff8fc4', '#ffffff', '#ff5fa8'], c.sfx.splash); if (h.wet) h.root.visible = false; const d = h.mine ? g.snap() : c.peers[h.p.id]; if (d && !h.wet) h.root.visible = (d[4] ?? 0) >= level - .6; }
-          st.view.at = [0, .2 - level * Y, 0]; people.y = 0;
+          closer(st, m.acts, dt, { full: 11, w: 8.2 }); st.view.at[1] = .2 - level * Y;
           c.hud(g.dead ? 'GOSMA!' : g.drop ? 'CAIU!' : '', g.dead ? '' : `Andar ${now + 1} de ${levels}`, g.dead ? '#ff9ed0' : '#ffd21f');
         } };
       } },
     pegabomba: { name: 'Pega-bomba!', hint: 'Está com você? Encoste em alguém!', bg: '#ff6a2b', sky: '#ffd9a0', goal: 'Não esteja com a bomba quando ela explodir.', tip: 'Com a bomba você corre mais: encoste em alguém para passar. Sem ela, fuja e use as colunas para despistar. O último que sobrar vence.', keys: PUSH, touch: ['anda', 'EMPURRAR'], ok: () => 'Escapou de todas', bad: clockText,
       arena(st, c) {
         st.set.add(island(10, 7.6, '#ffcf8a', '#ffc06b', { side: '#b0562a' })); const clouds = sky(st, [['presente', -6.6, 3.2], ['palmeira', 6.9, 3.2, 1.2]]), people = stands(st, { z: -6.4, w: 9.5, color: '#ff4f6e' });
-        const wall = meshOf(once('cerca', () => { const p = new Part(); for (const [x, z, w, d] of [[0, -3.95, 10.5, .22], [-5.15, 0, .22, 8], [5.15, 0, .22, 8]]) p.add(box(w, .42, d, .08), '#ff5a5a', [x, .2, z]); p.add(box(10.5, .2, .22, .08), '#ff5a5a', [0, .08, 3.95]); for (const q of PILLARS) { const x = X(q.x), z = Z(q.y); p.add(cyl(.52, .58, 1.5, 24), '#ffffff', [x, .75, z]); for (const y of [.35, .8, 1.25]) p.add(cyl(.545, .55, .18, 24), '#ff3d6e', [x, y, z]); p.ball('#ffd21f', [x, 1.65, z], .34); } return p.build(); })); st.set.add(wall);
+        const wall = meshOf(once('cerca', () => { const p = new Part(); for (const [x, z, w, d] of [[0, -3.95, 10.5, .22], [-5.15, 0, .22, 8], [5.15, 0, .22, 8]]) p.add(box(w, .42, d, .08), '#ff5a5a', [x, .2, z]); p.add(box(10.5, .2, .22, .08), '#ff5a5a', [0, .08, 3.95]); for (const q of PILLARS) { const x = X(q.x), z = Z(q.y); p.add(cyl(.52, .58, .95, 24), '#ffffff', [x, .47, z]); for (const y of [.3, .68]) p.add(cyl(.545, .56, .17, 24), '#ff3d6e', [x, y, z]); p.ball('#ffd21f', [x, 1.02, z], .3); } return p.build(); })); st.set.add(wall);
         const m = movers(st, c, { scale: .64, start: (i, k) => ({ x: 500 + (k > 1 ? Math.cos(i / k * 6.283) * 190 : 0), y: 380 + (k > 1 ? Math.sin(i / k * 6.283) * 190 : 0) }) }), bomb = prop('bomba'), spark = prop('faisca'), halo = own(new T.Mesh(new T.RingGeometry(.62, .86, 40), new T.MeshBasicMaterial({ color: '#ff2440', transparent: true, opacity: .8, toneMapped: false, depthWrite: false })));
         spark.position.set(.17, .9, 0); bomb.add(spark); bomb.visible = halo.visible = false; halo.rotation.x = -H; st.set.add(bomb, halo); let holder = null, from = null, k = 1, boomed = null, told = -9; st.look([0, .3, 0], [0, 1.2, 1], 11.2, 9.2);
         return { hit: m.hit, point(px, py) { const p = st.ground(px, py); return p && { x: p.x * 100 + 500, y: p.z * 100 + 380 }; }, update(g, dt) {
-          clouds(st.t); people(dt); m.walk(g, dt, { ko: false, poses: (h, d) => h.boom ? 'ko' : h.p.color === g.holder && d[3] !== 2 ? 'hold' : null });
+          clouds(st.t); people(dt); closer(st, m.acts, dt, { w: 8.9 }); m.walk(g, dt, { ko: false, poses: (h, d) => h.boom ? 'ko' : h.p.color === g.holder && d[3] !== 2 ? 'hold' : null });
           const h = m.acts.find(a => a.p.color === g.holder); if (h && h !== holder) { from = holder ? bomb.position.clone() : null; holder = h; k = from ? 0 : 1; told = st.t; } if (g.holder == null) holder = null;
           bomb.visible = halo.visible = !!holder; c.sfx.fuse(!!holder && !g.done);
           if (holder) { k = Math.min(1, k + dt * 6); const o = holder.root.position, hot = Math.min(1, (g.t - (g.fresh ?? g.t)) / 9), y = o.y + 2.55; if (from && k < 1) { bomb.position.set(from.x + (o.x - from.x) * k, from.y + (y - from.y) * k + Math.sin(k * Math.PI) * .9, from.z + (o.z - from.z) * k); } else bomb.position.set(o.x, y, o.z); bomb.scale.setScalar(.92 + Math.sin(st.t * (8 + hot * 26)) * (.05 + hot * .1)); bomb.rotation.y += dt * 2; spark.scale.setScalar(.8 + Math.random() * .7); spark.rotation.x += dt * 20; halo.position.set(o.x, .05, o.z); halo.scale.setScalar(1 + Math.sin(st.t * 10) * .12); holder.tag.visible = false; if (Math.random() < dt * 22) st.burst(bomb.position.x + .17, bomb.position.y + .8, bomb.position.z, ['#ffd21f', '#ff7a1a'], 1, 1.4); }

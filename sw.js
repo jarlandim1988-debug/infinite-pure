@@ -1,5 +1,5 @@
 // Deixa o jogo abrir rápido e funcionar sem internet (no treino). A página vem sempre da rede; o resto fica guardado por versão.
-const V = 'ip-10';
+const V = 'ip-11';
 const keep = (req, res) => { if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(V).then(c => c.put(req, copy)).catch(() => {}); } return res; };
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(n => n.startsWith('ip-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));

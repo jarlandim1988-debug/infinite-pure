@@ -1,7 +1,7 @@
 // Conexão direta entre aparelhos com PeerJS. Só transporte: as regras ficam no Host e a sessão em session.js.
 import { makeCode } from './rules.js';
 
-const PREFIX = 'infinite-pure-v10-';
+const PREFIX = 'infinite-pure-v11-';
 const query = new URLSearchParams(location.search);
 // Só para testes na própria máquina: ?broker=9000
 const local = ['localhost', '127.0.0.1'].includes(location.hostname) && query.get('broker');
@@ -23,7 +23,7 @@ const reason = type => ({ 'peer-unavailable': 'notfound', 'browser-incompatible'
 let loading;
 function library() { // a biblioteca só é baixada quando alguém vai jogar online
   if (window.Peer) return Promise.resolve();
-  return loading ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js?v=10'; s.onload = ok; s.onerror = () => { loading = null; s.remove(); no('server'); }; document.head.append(s); });
+  return loading ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js?v=11'; s.onload = ok; s.onerror = () => { loading = null; s.remove(); no('server'); }; document.head.append(s); });
 }
 async function newPeer(id) {
   await library();
