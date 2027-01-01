@@ -57,7 +57,7 @@ test('skin inválida vira nenhuma', t => {
 });
 test('posição: repassa a certa e ignora lixo', t => {
   const { h, log, tick } = make(t, 2); h.start(); while (h.phase !== 'round') tick(1); const n = h.round.n, pos = () => log.filter(m => m.type === 'pos').length;
-  for (const m of [{ n, d: [1, 'x'] }, { n, d: [1, 2, 3, 4, 5, 6] }, { n: n + 1, d: [1] }, { n }]) h.receive('p0', { type: 'pos', ...m });
+  for (const m of [{ n, d: [1, 'x'] }, { n, d: [1, 2, 3, 4, 5, 6, 7] }, { n: n + 1, d: [1] }, { n }]) h.receive('p0', { type: 'pos', ...m });
   assert.equal(pos(), 0); h.receive('p0', { type: 'pos', n, d: [1, 2] }); assert.equal(pos(), 1);
 });
 test('robôs do treino mostram movimento e terminam', t => {
@@ -76,4 +76,11 @@ test('corrida: aviso quando o primeiro chega, quem não termina pontua pelo cami
   h.receive('p1', { type: 'pos', n: 1, d: [0, 0, 0, 1800, 0] }); h.receive('p1', { type: 'act', n: 1, d: [3, 4] }); assert.equal(last('act').k, 1); h.receive('p1', { type: 'act', n: 1, d: ['a', 4] }); assert.equal(log.filter(m => m.type === 'act').length, 1);
   h.receive('p0', { type: 'result', n: 1, score: 940, failed: false }); assert.equal(last('hurry').secs, 20); tick(22);
   const by = Object.fromEntries(last('scores').rows.map(r => [r.id, r.gained])); assert.deepEqual(by, { p0: 100, p1: 70, p2: 0 });
+});
+test('corrida: robôs correm ao vivo, usam itens e recebem os atos das pessoas', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] }); const log = [], h = new Host(m => log.push(m), { rand: rng(3) }); h.add({ id: 'eu', name: 'Eu', avatar: 0 }); for (let i = 0; i < 3; i++) h.add({ id: 'b' + i, name: 'B' + i, avatar: 1, bot: true });
+  h.setMode('corrida'); h.setRounds(1); h.start(); h.receive('eu', { type: 'ready', n: 1 }); const tick = s => { for (let i = 0; i < s * 20; i++) t.mock.timers.tick(50); }; tick(12); assert.equal(h.phase, 'round');
+  const pos = log.filter(m => m.type === 'pos' && m.id === 'b0'); assert.ok(pos.length > 60); assert.ok(pos.at(-1).d[3] > 100, 'andou'); assert.equal(pos.at(-1).d.length, 6);
+  h.receive('eu', { type: 'pos', n: 1, d: [0, 0, 0, -12, 0, 0] }); tick(.1); const before = log.filter(m => m.type === 'act').length; h.receive('eu', { type: 'act', n: 1, d: [4] }); assert.equal(log.filter(m => m.type === 'act').length, before + 1); h.receive('eu', { type: 'act', n: 1, d: [1, 2, 3, 4, 5, 6] }); h.receive('eu', { type: 'act', n: 1, d: [] }); assert.equal(log.filter(m => m.type === 'act').length, before + 1); tick(.2); assert.ok(h.bots.some(b => b.g.tiny > 0), 'o raio pegou os robôs da frente');
+  tick(125); assert.equal(h.phase, 'end'); const acts = log.filter(m => m.type === 'act'); assert.ok(acts.length > 8); assert.deepEqual(acts.map(a => a.k), acts.map((_, i) => i + 1)); assert.equal(log.findLast(m => m.type === 'scores').rows.filter(r => r.score > 500).length >= 1, true);
 });

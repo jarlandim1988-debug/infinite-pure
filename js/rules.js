@@ -1,4 +1,6 @@
 // Regras puras: sorteio, dificuldade e pontuação. Nada aqui toca na tela.
+import { TRACKS } from './track.js';
+
 export const GAMES = ['desvia', 'batata', 'naoaperta', 'pega', 'esmaga', 'pula', 'equilibra', 'conta', 'acha', 'mira', 'bandeiras', 'corcerta', 'batatinha', 'memoria', 'contas',
   'bolas', 'entrega', 'labirinto', 'voa', 'torre', 'giragira', 'balao', 'pescaria', 'lenhador', 'cortrocada', 'letra', 'copos', 'danca', 'crono'];
 // Caos que os minigames sabem fazer. Fora das partidas desde a versão 8, a pedido do dono do jogo.
@@ -51,7 +53,7 @@ export function buildMatch(seed, rounds) {
 // Modo Corrida: cada rodada é uma pista, sem repetir seguida.
 export function buildRace(seed, rounds) {
   const rand = rng(seed), list = [];
-  while (list.length < rounds) { let bag = shuffle([0, 1, 2], rand); if (bag[0] === list.at(-1)) bag = [...bag.slice(1), bag[0]]; list.push(...bag); }
+  while (list.length < rounds) { let bag = shuffle(TRACKS.map((_, i) => i), rand); if (bag[0] === list.at(-1)) bag = [...bag.slice(1), bag[0]]; list.push(...bag); }
   return list.slice(0, rounds).map((track, i) => ({ n: i + 1, total: rounds, game: 'corrida', track, seed: Math.floor(rand() * 2 ** 31), speed: 1.03 ** i, mods: [] }));
 }
 

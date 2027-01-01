@@ -3,8 +3,7 @@ import { rng, DURATION, BUDDIES } from './rules.js';
 import { COUNTRIES } from './flags.js';
 import { W, clamp, FIELD, movePlayer, spot, mix, choose, quiz } from './kit.js';
 import * as MORE from './games2.js';
-import { track, LAPS, HALF, WALL } from './track.js';
-
+import { corrida, raceScore } from './kart.js';
 
 // Coisas caem do céu; a sombra no chão avisa onde.
 function desvia(round) {
@@ -327,47 +326,6 @@ function memoria({ seed, speed }) {
   g.fresh(2, 0.4); return g;
 }
 
-// Corrida de kart: acelera sozinho; você vira, freia e usa itens.
-function corrida({ seed, speed, track: k = 0, slot = 0 }) {
-  const rand = rng(seed + slot * 97), T = track(k), ice = k === 1, start = T.spot(-4 - Math.floor(slot / 2) * 3.4, slot % 2 ? 1.7 : -1.7);
-  const pads = [0.16, 0.43, 0.7, 0.9].map((f, i) => { const s = Math.round(f * T.n); return { s, ...T.spot(s, [0, 1.6, -1.6, 0][i]) }; });
-  const boxes = [0.27, 0.55, 0.82].flatMap(f => [-2.2, 0, 2.2].map(side => ({ ...T.spot(f * T.n, side), back: 0 })));
-  const g = {
-    T, t: 0, done: false, laps: LAPS, pads, boxes, traps: [], item: null, boost: 0, spin: 0, event: null, drop: null, gone: null, limit: DURATION.corrida, finish: null, max: 18 * speed, dx: 0,
-    p: { x: start.x, z: start.z, h: start.h, v: 0, vx: 0, vz: 0 }, i: (T.n - 4 - Math.floor(slot / 2) * 3 + T.n) % T.n, run: -4 - Math.floor(slot / 2) * 3, off: false,
-    get started() { return g.t >= 3; }, get prog() { return g.run / T.n; },
-    update(dt, input) {
-      if (g.done) return;
-      g.t += dt; g.event = g.drop = g.gone = null;
-      if (!g.started) return;
-      const p = g.p, use = input.confirm || input.item;
-      g.boost = Math.max(0, g.boost - dt); g.spin = Math.max(0, g.spin - dt);
-      if (use && g.item && !g.spin) { if (g.item === 'turbo') { g.boost = 1.5; g.event = 'turbo'; } else g.drop = [p.x - Math.sin(p.h) * 2, p.z - Math.cos(p.h) * 2]; g.item = null; }
-      g.dx += ((input.dx || 0) - g.dx) * Math.min(1, dt * 12);
-      if (!g.spin) p.h -= g.dx * 2.25 * Math.min(1, p.v / 7) * dt;
-      const want = g.spin ? 2 : g.max * (g.boost ? 1.42 : 1) * (g.off && !g.boost ? 0.55 : 1) * (input.dy > 0 ? 0.4 : 1) * (1 - Math.abs(g.dx) * 0.08);
-      p.v += (want - p.v) * Math.min(1, (want < p.v ? 3 : g.boost ? 4 : 1.3) * dt);
-      const grip = Math.min(1, (ice ? 3.2 : 11) * dt); p.vx += (Math.sin(p.h) * p.v - p.vx) * grip; p.vz += (Math.cos(p.h) * p.v - p.vz) * grip;
-      p.x += p.vx * dt; p.z += p.vz * dt;
-      // ponto mais perto da pista, procurando só por perto: não dá para cortar caminho
-      let best = 1e9, step = 0; for (let d = -5; d <= 6; d++) { const q = T.list[(g.i + d + T.n) % T.n], e = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (e < best) { best = e; step = d; } }
-      g.i = (g.i + step + T.n) % T.n; g.run += step;
-      const c = T.list[g.i], side = -(p.x - c.x) * c.fz + (p.z - c.z) * c.fx; g.off = Math.abs(side) > HALF; g.side = side;
-      if (Math.abs(side) > HALF + WALL) { const k = Math.sign(side) * (HALF + WALL); p.x = c.x - c.fz * k; p.z = c.z + c.fx * k; const along = p.vx * c.fx + p.vz * c.fz; p.vx = c.fx * along; p.vz = c.fz * along; p.v = Math.min(p.v, Math.max(3, g.max * 0.4)); }
-      for (const q of pads) if (g.boost < 0.5 && Math.hypot(q.x - p.x, q.z - p.z) < 1.9) { g.boost = 0.9; g.event = 'turbo'; }
-      for (const q of boxes) if (g.t >= q.back && Math.hypot(q.x - p.x, q.z - p.z) < 1.5) { q.back = g.t + 5; if (!g.item) g.item = rand() < 0.5 ? 'turbo' : 'casca'; g.event = 'moeda'; }
-      for (const q of g.traps) if ((!q.mine || g.t > q.at + 1) && !g.spin && Math.hypot(q.x - p.x, q.z - p.z) < 1.25) { g.spin = 1.1; g.boost = 0; g.gone = q.k; g.event = 'falsa'; break; }
-      if (g.gone != null) g.traps = g.traps.filter(q => q.k !== g.gone);
-      if (g.prog >= LAPS) { g.finish = g.t - 3; g.done = true; }
-      if (g.t >= g.limit) g.done = true;
-    },
-    snap: () => [Math.round(g.p.x * 100), Math.round(g.p.z * 100), Math.round(g.p.h * 100), Math.round(g.prog * 1000), g.spin ? 2 : g.boost ? 1 : 0],
-    result: () => raceScore(g.prog, g.finish),
-  };
-  return g;
-}
-export const raceScore = (prog, finish) => finish != null ? { score: 1000 - finish, failed: false } : { score: Math.max(0, prog * 100), failed: prog < 0.5 };
-
-export { W, FIELD };
+export { W, FIELD, corrida, raceScore };
 const MAKERS = { ...MORE, bandeiras, contas, corcerta, batatinha, memoria, corrida, desvia, naoaperta, pega, esmaga, batata, pula, equilibra, conta, acha, mira };
 export const createGame = round => MAKERS[round.game](round);

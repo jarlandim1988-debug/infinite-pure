@@ -6,6 +6,7 @@ import { HEROES, COLORS } from './heroes.js';
 import { Stage, portrait } from './stage.js';
 import { INFO, MOD_INFO, MOD_TIP, GUIDE, TOUCH, ROULETTE, MORE, openArena, homeScene, skinScene, podiumScene } from './arenas.js';
 import { autopilot } from './bots.js';
+import { ITEMS } from './kart.js';
 import { TRACKS } from './track.js';
 import { MISSIONS, loadStats, progress, isDone, hasSkin, afterRound, afterMatch } from './missions.js';
 import { setupSettings, buzz } from './settings.js';
@@ -142,8 +143,8 @@ function handle(m) {
     case 'boom': if (play?.round.n === m.n && play.game.explode) { play.game.explode(m.holder); sfx.boom(); buzz(200); } return;
     case 'ready': if (play?.round.n === m.n) { play.ready = m.ids; drawReady(); } return;
     case 'go': if (play?.round.n === m.n) play.goAt = performance.now(); return;
-    case 'act': if (play?.round.n === m.n && play.game.traps) { const g = play.game; if (m.d.length === 2) g.traps.push({ k: m.k, x: m.d[0], z: m.d[1], mine: m.id === s.me, at: g.t }); else g.traps = g.traps.filter(q => q.k !== m.d[0]); } return;
-    case 'hurry': if (play?.round.n === m.n && play.game.traps) play.game.limit = Math.min(play.game.limit, play.game.t + m.secs); return;
+    case 'act': if (play?.round.n === m.n) play.game.act?.({ from: s.players.find(p => p.id === m.id)?.color ?? -1, mine: m.id === s.me, k: m.k, d: m.d }); return;
+    case 'hurry': if (play?.round.n === m.n && play.game.out) play.game.limit = Math.min(play.game.limit, play.game.t + m.secs); return;
     case 'pos': if (play?.round.n === m.n && m.id !== s.me) { play.peers[m.id] = m.d; tally(m.id, m.d); } return;
     case 'status': if (play) { play.status[m.id] = m.failed ? 'Fora' : 'Pronto'; drawStrip(); } return;
     case 'left': s.players = s.players.map(p => p.id === m.id ? { ...p, gone: true } : p); if (play) { play.ctx.players = play.ctx.players.map(p => p.id === m.id ? { ...p, gone: true } : p); drawStrip(); } return;
@@ -186,7 +187,7 @@ function startRound(round) {
   round = { ...round, mods: round.mods.filter(m => MOD_INFO[m].games.includes(round.game)) };
   const info = INFO[round.game], players = s.players.filter(p => !p.gone), slot = players.findIndex(p => p.id === s.me), me = players[slot] ?? { id: s.me, name: '', avatar, skin, color: 0 };
   idle = null;
-  play = { round, game: createGame({ ...round, me: s.me, slot: Math.max(0, slot), slots: players.length }), status: {}, peers: {}, t0: performance.now(), goAt: 0, ready: [], phase: 'roleta', acc: 0, sent: false, sentAt: 0, said: '' };
+  play = { round, game: createGame({ ...round, me: s.me, slot: Math.max(0, slot), slots: players.length, color: me.color }), status: {}, peers: {}, t0: performance.now(), goAt: 0, ready: [], phase: 'roleta', acc: 0, sent: false, sentAt: 0, said: '' };
   play.ctx = { round, me, players: players.length ? players : [me], peers: play.peers, hud, choices, item, map: $('map'), sfx };
   pointer.x = pointer.y = null; clearInput();
   $('roundNo').textContent = `${round.game === 'corrida' ? 'Corrida' : 'Rodada'} ${round.n} de ${round.total}`; $('gameName').textContent = '';
@@ -248,6 +249,10 @@ function choices(g) {
   $('choices').replaceChildren(...(on ? g.options.map((n, i) => { const b = el('button', n, over && n === g.right ? 'right' : over && i === g.pick ? 'wrong' : ''); b.type = 'button'; b.disabled = over; b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); choice = i; }; b.onclick = () => { choice = i; }; return b; }) : []));
 }
 
+// Onde estão os outros karts, pela última posição que chegou.
+function rivals() {
+  const list = []; for (const p of s.players) { const d = play.peers[p.id]; if (d && !p.gone && p.id !== s.me) list.push({ color: p.color, x: d[0] / 100, z: d[1] / 100, h: d[2] / 100, prog: d[3] / 1000, state: d[4] }); } return list;
+}
 function frame(now, dt) {
   const { round, game } = play, info = INFO[round.game];
   if (!play.goAt && now - play.t0 < TIMES.roulette * 1000) {
@@ -274,14 +279,14 @@ function frame(now, dt) {
   if (tap && arena.pick) choice = arena.pick(...tap);
   if (tap && arena.sides) navX = tap[0] < box.clientWidth / 2 ? -1 : 1;
   const steer = arena.race && held && pointer.x != null ? Math.sign(pointer.x - box.clientWidth / 2) : 0; // na corrida, segurar um lado da tela vira
+  if (game.rivals) game.rivals = rivals();
   while (play?.acc >= 1 / 120) {
     play.acc -= 1 / 120;
     game.update(1 / 120, { dx: has('ArrowRight', 'd') - has('ArrowLeft', 'a') || btn.x || steer, hold: btn.hold || has(' ', 'Enter') || (held && ['batatinha', 'balao'].includes(round.game)), item: useItem, dy: has('ArrowDown', 's') - has('ArrowUp', 'w') || btn.y, x: at?.x ?? null, y: at?.y ?? null, presses, confirm, navX, navY, choice });
     if (presses && (['esmaga', 'pula', 'mira', 'voa', 'giragira'].includes(round.game) || (round.game === 'batata' && game.holder === s.me))) sfx.tap();
     clearInput();
-    if (game.event) sfx[game.event]();
-    if (game.drop) s.send?.({ type: 'act', n: round.n, d: game.drop.map(v => Math.round(v * 100) / 100) });
-    if (game.gone != null) s.send?.({ type: 'act', n: round.n, d: [game.gone] });
+    if (game.event) sfx[game.event]?.();
+    if (game.out?.length) for (const d of game.out.splice(0)) s.send?.({ type: 'act', n: round.n, d });
     if (game.passed != null) s.send?.({ type: 'pass', seq: game.passed });
   }
   if (game.done && play.sent && (round.game === 'desvia' || round.game === 'pula')) game.t = Math.min(DURATION[round.game], game.t + dt); // quem caiu continua assistindo
@@ -322,7 +327,7 @@ $('ready').onclick = sendReady;
 // Demonstração: seu personagem jogando sozinho, em silêncio, com outro sorteio.
 function startDemo() {
   const round = { ...play.round, seed: (play.round.seed ^ 0x5f3759) >>> 0, mods: [], speed: 1 }, me = { ...play.ctx.me, gone: false }, quiet = { thud() {}, tick() {} };
-  const g = createGame({ ...round, me: me.id, slot: 0, slots: 1 }); if (round.game === 'corrida') g.t = 2.4;
+  const g = createGame({ ...round, me: me.id, slot: 0, slots: 1, color: me.color }); if (round.game === 'corrida') g.t = 2.4;
   play.demo = { g, drive: autopilot(round), arena: openArena(stage, { round, me, players: [me], peers: {}, hud() {}, choices() {}, item() {}, sfx: quiet }), wait: 0, seq: 0, next: 0 };
 }
 function runDemo(dt) {
@@ -330,12 +335,12 @@ function runDemo(dt) {
   if (play.round.game === 'batata' && g.boom == null) {
     if (g.t >= d.next) { d.seq++; const me = d.seq % 2; g.bomb({ holder: me ? s.me : 'robo-bomba', need: 4, seq: d.seq }); d.next = g.t + (me ? 1.5 : 0.9); d.tap = 0; if (d.seq > 7) g.explode('robo-bomba'); }
     d.tap = (d.tap ?? 0) + dt; const hit = d.tap > 0.35; if (hit) d.tap = 0; g.update(dt, { presses: +hit });
-  } else for (let left = dt; left > 0; left -= 1 / 60) { if (!g.done || play.round.game === 'batata') { g.update(Math.min(left, 1 / 60), d.drive(g)); if (g.drop) g.traps.push({ k: g.t, x: g.drop[0], z: g.drop[1], mine: true, at: g.t }); } }
+  } else for (let left = dt; left > 0; left -= 1 / 60) { if (!g.done || play.round.game === 'batata') { g.update(Math.min(left, 1 / 60), d.drive(g)); if (g.out) for (const a of g.out.splice(0)) g.act({ from: g.color, mine: true, k: ++d.seq, d: a }); } }
   d.arena.update(g, dt); stage.render(dt);
   if (g.done || g.boom != null) { d.wait += dt; if (d.wait > 1.6) startDemo(); }
 }
 let itemKey;
-function item(kind) { if (kind === itemKey) return; itemKey = kind; const b = $('item'); b.hidden = !kind; b.textContent = { turbo: 'Turbo', casca: 'Casca' }[kind] ?? ''; b.className = kind ?? ''; }
+function item(kind) { if (kind === itemKey) return; itemKey = kind; const b = $('item'); b.hidden = !kind; b.textContent = kind ? `${ITEMS[kind].icon} ${ITEMS[kind].name}` : ''; b.className = kind ?? ''; }
 
 // Pontos ao vivo de cada um, embaixo da arena
 function tally(id, d) {

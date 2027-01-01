@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><base href="../"><body style="margin:0;background:#8fd3ff"><div id="g" style="display:grid;grid-template-columns:repeat(4,300px);gap:4px"></div><script type="module">
+// Folha com todos os karts, de trás e de frente, com um piloto sentado.
+import * as T from '../vendor/three.js'; import { Stage } from '../js/stage.js'; import { Hero, COLORS } from '../js/heroes.js'; import { KARTS, kartModel } from '../js/karts.js'; import { island } from '../js/props.js';
+const st = new Stage(); st.dpr = 1; const box = document.createElement('div'); box.style = 'position:fixed;left:-9999px;width:300px;height:240px'; document.body.append(box); st.mount(box);
+for (const back of [0, 1]) KARTS.forEach((k, i) => {
+  st.clear(); st.set.add(island(5, 5, '#8a90a8', '#7f859c')); const g = new T.Group(), h = new Hero((i * 5) % 12, 0); h.root.scale.setScalar(.62); h.root.position.set(0, .42, -.28); for (let n = 0; n < 30; n++) h.pose(.05, 'drive'); g.add(h.root, kartModel(i, COLORS[i])); g.rotation.y = back ? Math.PI - .45 : .6; st.set.add(g); st.look([0, 1, 0], [0, .55, 1], 4, 3.4); st.render(.001);
+  const c = document.createElement('canvas'); c.width = 300; c.height = 240; const x = c.getContext('2d'); x.drawImage(st.canvas, 0, 0, 300, 240); x.font = '18px sans-serif'; x.fillText(k.name, 8, 20); document.getElementById('g').append(c);
+});
+document.title = 'ok';
+</script>

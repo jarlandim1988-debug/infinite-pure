@@ -1,7 +1,7 @@
 // O anfitrião: sorteia, marca o tempo, soma pontos e avisa todo mundo.
 import { buildMatch, buildRace, scoreRound, finalRank, cleanName, DURATION, TIMES, MAX_PLAYERS, MAX_ROUNDS, SKINS, BUDDIES } from './rules.js';
-import { simulate } from './bots.js';
-import { raceScore } from './games.js';
+import { simulate, autopilot } from './bots.js';
+import { createGame, raceScore } from './games.js';
 
 const GHOST = 'robo-bomba';
 
@@ -68,7 +68,7 @@ export class Host {
       this.phase = 'end';
       return this.emit({ type: 'end', rows: finalRank(this.rows()) });
     }
-    this.phase = 'tutorial'; this.results = new Map(); this.ready = new Set(this.active.filter(p => p.bot).map(p => p.id)); this.last = new Map(); this.acts = 0; this.hurry = false;
+    this.phase = 'tutorial'; this.results = new Map(); this.ready = new Set(this.active.filter(p => p.bot).map(p => p.id)); this.last = new Map(); this.acts = 0; this.bots = null; this.hurry = false;
     this.emit({ type: 'round', ...round });
     this.after(TIMES.roulette + TIMES.tutorial, () => this.go());
   }
@@ -82,6 +82,7 @@ export class Host {
     this.clear(); this.phase = 'round'; this.emit({ type: 'go', n: round.n });
     if (round.game === 'batata') return this.after(intro + 0.3, () => this.startBomb());
     this.after(intro + DURATION[round.game] + TIMES.grace, () => this.close());
+    if (round.game === 'corrida') return this.after(intro, () => this.raceBots());
     this.active.forEach((p, slot) => { if (p.bot) this.playBot(p, intro, slot); });
   }
   // O robô joga de verdade, em segredo, e depois a gente mostra a gravação no tempo certo.
@@ -90,6 +91,24 @@ export class Host {
     for (const f of frames) this.after(intro + f.t, () => this.receive(p.id, f.act ? { type: 'act', n, d: f.act } : { type: 'pos', n, d: f.d }));
     this.after(intro + at + 0.05, () => this.receive(p.id, { type: 'result', n, ...result }));
   }
+  // Na corrida os robôs correm ao vivo aqui, com o mesmo jogo das pessoas: veem os outros, usam itens e levam pancada.
+  raceBots() {
+    const n = this.round.n, list = this.active, bots = this.bots = list.flatMap((p, slot) => p.bot ? [{ p, sent: 0, drive: autopilot(this.round, this.rand), g: createGame({ ...this.round, slot, slots: list.length, color: p.color }) }] : []), dt = 1 / 60; let before = Date.now(), left = 0;
+    const tick = () => {
+      if (this.phase !== 'round' || this.round.n !== n || this.bots !== bots) return;
+      const now = Date.now(); left = Math.min(.5, left + (now - before) / 1000); before = now;
+      for (; left >= dt; left -= dt) for (const b of bots) {
+        if (b.p.gone) continue; const g = b.g;
+        g.rivals = this.active.filter(o => o !== b.p && this.last.has(o.id)).map(o => { const d = this.last.get(o.id); return { color: o.color, x: d[0] / 100, z: d[1] / 100, h: d[2] / 100, prog: d[3] / 1000, state: d[4] }; });
+        g.update(dt, { dx: 0, dy: 0, item: false, confirm: 0, ...b.drive(g) });
+        for (const d of g.out.splice(0)) this.receive(b.p.id, { type: 'act', n, d });
+        if (g.t >= b.sent) { b.sent = g.t + .095; this.receive(b.p.id, { type: 'pos', n, d: g.snap() }); }
+        if (g.done && !b.over) { b.over = true; this.receive(b.p.id, { type: 'result', n, ...g.result() }); }
+      }
+      this.after(.03, tick);
+    };
+    tick();
+  }
   receive(id, m) {
     const p = this.players.get(id);
     if (!p || p.gone || !m) return;
@@ -97,12 +116,13 @@ export class Host {
     if (this.phase !== 'round') return;
     if (m.type === 'pass' && this.bomb && this.bomb.holder === id && this.bomb.seq === m.seq) return this.passBomb();
     if (m.type === 'pos') {
-      if (m.n === this.round.n && Array.isArray(m.d) && m.d.length <= 5 && m.d.every(Number.isFinite)) { this.last.set(id, m.d); this.emit({ type: 'pos', id, n: m.n, d: m.d }); }
+      if (m.n === this.round.n && Array.isArray(m.d) && m.d.length <= 6 && m.d.every(Number.isFinite)) { this.last.set(id, m.d); this.emit({ type: 'pos', id, n: m.n, d: m.d }); }
       return;
     }
-    if (m.type === 'act') { // casca de banana na pista: [x, z] coloca, [número] tira
-      if (this.round.game === 'corrida' && m.n === this.round.n && Array.isArray(m.d) && (m.d.length === 1 || m.d.length === 2) && m.d.every(Number.isFinite)) this.emit({ type: 'act', id, n: m.n, k: m.d.length === 2 ? ++this.acts : 0, d: m.d });
-      return;
+    if (m.type === 'act') { // ato da corrida (casca, foguete, raio...): ganha um número e vai para todo mundo, robôs inclusive
+      if (this.round.game !== 'corrida' || m.n !== this.round.n || !Array.isArray(m.d) || !m.d.length || m.d.length > 5 || !m.d.every(Number.isFinite)) return;
+      const k = ++this.acts; for (const b of this.bots ?? []) b.g.act({ from: p.color, mine: b.p === p, k, d: m.d });
+      return this.emit({ type: 'act', id, n: m.n, k, d: m.d });
     }
     if (m.type !== 'result' || this.round.game === 'batata' || m.n !== this.round.n) return;
     if (this.results.has(id) || typeof m.failed !== 'boolean' || !Number.isFinite(m.score)) return;

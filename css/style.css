@@ -121,7 +121,7 @@ header b{white-space:nowrap}header .leave{justify-self:end}
 kbd{display:inline-block;line-height:1.25!important;font:900 14px Nunito,sans-serif;background:#fff;border:2px solid var(--ink);border-bottom-width:4px;border-radius:7px;padding:0 6px}
 #tutMods{display:flex;flex-wrap:wrap;gap:6px}#tutMods:empty{display:none}#tutMods em{font-style:normal;background:var(--ink);color:var(--yellow);border-radius:10px;padding:3px 10px;font-size:15px}
 #readyNote{text-align:center!important;font-size:15px}
-#map{position:absolute;z-index:1;right:12px;top:8px;width:120px;height:120px}
+#map{position:absolute;z-index:1;right:12px;top:8px;width:120px;height:120px}@media(max-aspect-ratio:1/1){#stage:has(#map:not([hidden])) #hud{right:136px}}
 #item{position:absolute;z-index:3;right:16px;bottom:16px;width:112px;height:112px;border-radius:50%;border:5px solid var(--ink);box-shadow:0 7px 0 var(--ink);font:400 26px "Lilita One","Arial Black",sans-serif;touch-action:none;background:#5ff4ff}#item.casca{background:var(--yellow)}
 #choices.names{grid-template-columns:1fr 1fr}#choices.names button{font-size:clamp(20px,5.6vw,30px);min-height:66px;line-height:1.05}
 @media(min-width:900px){#tutorial{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.3fr) minmax(0,520px);align-items:center;gap:24px;padding-inline:28px;height:100dvh}#demo{height:100%}}

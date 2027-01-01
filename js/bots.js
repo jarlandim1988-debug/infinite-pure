@@ -1,8 +1,44 @@
 // Robôs que jogam os minigames com reflexos parecidos com os de gente.
 import { createGame, FIELD, W } from './games.js';
 import { HOUSES } from './games2.js';
+import { HALF } from './track.js';
 
-const PILOTS = {
+// Piloto de kart: segue uma linha na pista, desvia de cascas, derrapa nas curvas longas, usa itens com juízo e erra de vez em quando.
+const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), lim = (v, k = 1) => Math.max(-k, Math.min(k, v));
+function racer(g, r, m) {
+  const T = g.T, p = g.p, all = g.rivals, bend = (from, to) => { let s = 0; for (let i = from; i <= to; i++) s += T.bend[(g.i + i) % T.n]; return s / (to - from + 1); }, gap = s => ((s - g.i) % T.n + T.n) % T.n;
+  if (!m.max) { m.max = g.max * (.84 + r() * .11); m.lane = (r() - .5) * 3.4; m.skill = r(); m.press = r() < .45 ? 2.68 + r() * .25 : r() < .25 ? 1.8 + r() * .7 : 9; m.next = 0; m.oops = 7 + r() * 9; m.dx = 0; m.to = m.lane; m.saw = new Map(); }
+  if (!g.started) { if (g.t < m.press) return {}; m.press = 9; return { item: true }; }
+  if (g.t >= m.next) {
+    m.next = g.t + .12 + r() * .12; const turn = bend(12, 22); let mean = g.prog, to = m.lane * .6 + (m.skill > .3 && !m.slide && Math.abs(turn) > .03 && Math.abs(bend(0, 6)) < .02 ? -lim(turn * 30) * 2.2 : lim(bend(6, 16) * 20) * 1.3); // abre antes da curva e fecha nela
+    for (const o of all) mean += Math.min(o.prog, g.laps); mean /= all.length + 1; g.max = m.max * (1 - lim((g.prog - mean) * .4, .07)); // o pelotão anda junto: quem dispara alivia, quem fica acelera
+    for (const q of g.pads) { const d = gap(q.s); if (d > 2 && d < 20 && m.skill > .35) to = q.side; }
+    if (!g.item) { let best = 9; for (const q of g.boxes) { const d = gap(q.s), far = Math.abs(q.side - g.side) + Math.abs(q.side - m.lane) * .5; if (d > 2 && d < 24 && g.t + d / 20 >= q.back && far < best) { best = far; to = q.side; } } }
+    for (const o of all) { const e = (o.prog - g.prog) * T.n, s = T.side(g.i + e, o.x, o.z); if (e > -2 && e < 7 && Math.abs(s - to) < 1.9) to = s + (g.side > s ? 2.1 : -2.1); }
+    for (const q of g.traps) { const d = gap(q.i); if (d < 1 || d > 15) continue; if (!m.saw.has(q.k)) m.saw.set(q.k, r() < .5 + m.skill * .42); if (m.saw.get(q.k) && Math.abs(q.side - to) < 1.7) to = q.side + (q.side > 0 ? -2 : 2); }
+    m.to = lim(to, HALF - .7);
+  }
+  const look = 6 + p.v * .3, c = T.list[(g.i + Math.round(look)) % T.n], e = angle(Math.atan2(c.x - c.fz * m.to - p.x, c.z + c.fx * m.to - p.z) - p.h); let dx = lim(-e * 3);
+  // curva longa: vira tudo e segura, até a pista endireitar
+  const long = bend(3, 13), way = Math.sign(long);
+  if (m.slide) { if (-e * m.slide < -.38 || bend(3, 7) * m.slide < .012 || g.side * m.slide > HALF - .3 || g.t > m.until || g.spin) m.slide = 0; else dx = m.slide; }
+  else if (m.skill > .3 && p.v > g.max * .75 && Math.abs(long) > .036 && -e * way > .05 && g.side * way < 1.8) { m.slide = way; m.until = g.t + .95 + r() * 1.3; }
+  // distração: o volante fica torto por um instante
+  if (g.t > m.oops) { m.oops = g.t + 6 + r() * 8 + m.skill * 6; m.lost = g.t + .2 + r() * .35; m.bad = lim(m.dx * .6 + (r() - .5) * 1.2); m.slide = 0; }
+  if (g.t < m.lost) dx = m.bad; m.dx = dx;
+  if (g.item !== m.item) { m.item = g.item; m.hold = g.t + .5 + r() * 2.5; m.late = m.hold + 4 + r() * 5; }
+  return { dx, item: !!g.item && !g.spin && g.t > m.hold - (g.item === 'escudo' && g.hunted ? 2 : 0) && (g.t > m.late || wise(g, m, long, all)) };
+}
+// A hora certa de cada item.
+function wise(g, m, long, all) {
+  if (g.item === 'turbo') return Math.abs(long) < .026;
+  if (g.item === 'casca') return all.some(o => { const d = (g.prog - o.prog) * g.T.n; return d > 2 && d < 16; });
+  if (g.item === 'foguete') { const q = g.target(); return !!q && (q.prog - g.prog) * g.T.n < 70; }
+  if (g.item === 'escudo') return g.hunted;
+  return all.filter(o => o.prog > g.prog && o.prog < g.laps).length > 1;
+}
+
+export const PILOTS = {
   desvia(g, r, m) {
     if (g.t >= (m.next ?? 0)) {
       m.next = g.t + 0.12 + r() * 0.16;
@@ -43,13 +79,7 @@ Object.assign(PILOTS, {
   },
   batatinha(g, r, m) { const near = g.turns.find(w => g.t < w.end); if (near !== m.w) { m.w = near; m.stop = near && near.t + (r() < 0.12 ? 0.6 : r() * 0.22 - 0.25); m.wake = 0.1 + r() * 0.35; m.from = g.t; } return { hold: g.t > m.from + m.wake && (!near || g.t < m.stop) }; },
   memoria(g, r, m) { if (g.showing) { m.next = null; return {}; } m.next ??= g.t + 0.35 + r() * 0.3; if (g.t < m.next) return {}; m.next = g.t + 0.32 + r() * 0.3; return { choice: r() < 0.94 ? g.seq[g.at] : Math.floor(r() * 4) }; },
-  corrida(g, r, m) {
-    if (!m.max) { m.max = g.max *= 0.86 + r() * 0.12; m.lane = (r() - 0.5) * 3.4; }
-    const look = 7 + g.p.v * 0.28, q = g.T.spot(g.i + look, m.lane + Math.sin(g.t * 0.5 + m.lane) * 0.8), a = Math.atan2(q.x - g.p.x, q.z - g.p.z) - g.p.h, e = Math.atan2(Math.sin(a), Math.cos(a));
-    if (g.item && !m.hold) m.hold = g.t + 0.6 + r() * 4;
-    const use = m.hold && g.t > m.hold; if (use) m.hold = 0;
-    return { dx: Math.max(-1, Math.min(1, -e * 3)), item: use };
-  },
+  corrida(g, r, m) { return racer(g, r, m); },
 });
 const quizBot = (g, r, m) => PILOTS.bandeiras(g, r, m);
 Object.assign(PILOTS, {
@@ -77,14 +107,14 @@ export function autopilot(round, rand = Math.random) { const m = { sign: 1 }; re
 
 // Joga a rodada inteira de uma vez e devolve a gravação.
 export function simulate(round, rand = Math.random) {
-  const g = createGame(round), m = { sign: round.mods.includes('invertido') ? -1 : 1 }, frames = [], dt = 1 / 60;
-  if (g.p) { g.p.x = 200 + rand() * 600; g.p.y = 180 + rand() * 400; }
+  const g = createGame(round), m = { sign: round.mods.includes('invertido') ? -1 : 1 }, frames = [], dt = 1 / 60; let acts = 0;
+  if (g.p && 'y' in g.p) { g.p.x = 200 + rand() * 600; g.p.y = 180 + rand() * 400; }
   let last = '', next = 0;
   while (!g.done && g.t < 160) {
     let i = PILOTS[round.game](g, rand, m);
     if (m.sign < 0 && i.x != null) i = { ...i, x: FIELD.w - i.x, y: FIELD.h - i.y };
     g.update(dt, { ...NONE, ...i });
-    if (g.drop) frames.push({ t: g.t, act: g.drop });
+    while (g.out?.length) { const d = g.out.shift(); frames.push({ t: g.t, act: d }); g.act({ from: g.color ?? 0, mine: true, k: ++acts, d }); } // sozinho na pista: o próprio ato volta na hora
     if (g.t >= next || g.done) { next = g.t + 0.1; const d = g.snap(); if (String(d) !== last) { last = String(d); frames.push({ t: g.t, d }); } }
   }
   return { frames, result: g.result(), at: g.t };

@@ -85,10 +85,9 @@ test('pistas: não se cruzam e todas as curvas dão para fazer', () => {
     for (let i = 0; i < T.n; i++) { for (let j = i + 25; j < T.n; j++) if (i + T.n - j > 25) near = Math.min(near, Math.hypot(T.list[i].x - T.list[j].x, T.list[i].z - T.list[j].z)); const a = T.list[i], b = T.list[(i + 4) % T.n], q = Math.acos(Math.min(1, a.fx * b.fx + a.fz * b.fz)); tight = Math.min(tight, 4 / Math.max(q, 1e-6)); }
     console.log(TRACKS[k].name, { m: T.n, perto: Math.round(near * 10) / 10, raio: Math.round(tight * 10) / 10 }); assert.ok(near > 2 * (HALF + WALL) + 1); assert.ok(tight > 8.5); });
 });
-test('corrida: robôs terminam, parado não, casca faz rodar', () => {
-  for (const track of [0, 1, 2]) for (const speed of [1, 1.03 ** 9]) { const times = []; for (let seed = 0; seed < 8; seed++) { const r = simulate({ game: 'corrida', track, seed, speed, mods: [], slot: seed }, rng(seed)); assert.ok(!r.result.failed && r.result.score > 800, JSON.stringify(r.result)); times.push(Math.round(1000 - r.result.score)); } console.log(track, speed.toFixed(2), times.join(' ')); assert.ok(Math.min(...times) > 35 && Math.max(...times) < 110); }
+test('corrida: parado não termina, casca faz rodar', () => { // o resto está em race.test.mjs
   const g = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [] }); g.limit = 40; let n = 0; while (!g.done && n++ < 9999) g.update(dt, idle); assert.equal(g.result().failed, true);
-  const h = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [] }); while (h.t < 3) h.update(dt, idle); h.traps.push({ k: 7, x: h.p.x, z: h.p.z + 3 }); let hit = null; for (let i = 0; i < 120; i++) { h.update(dt, idle); hit ??= h.gone; } assert.equal(hit, 7); assert.equal(h.traps.length, 0);
+  const h = createGame({ game: 'corrida', track: 0, seed: 1, speed: 1, mods: [], color: 2 }); while (h.t < 3) h.update(dt, idle); h.act({ from: 5, mine: false, k: 7, d: [1, h.p.x, h.p.z + 3] }); assert.equal(h.traps.length, 1); for (let i = 0; i < 120; i++) h.update(dt, idle); assert.deepEqual(h.out, [[2, 7]]); assert.equal(h.traps.length, 0);
 });
 test('Faz a conta!: resposta certa e 4 opções diferentes', () => {
   for (const speed of [1, 1.7]) for (let seed = 0; seed < 60; seed++) run(createGame(round('contas', { seed, speed })), g => { const [a, o, b] = g.q.text.split(' '); assert.equal(g.right, { '+': +a + +b, '−': a - b, '×': a * b }[o]); assert.equal(new Set(g.options).size, 4); assert.ok(g.options.includes(g.right) && g.options.every(v => v >= 0)); return { choice: g.options.indexOf(g.right) }; });
