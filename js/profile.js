@@ -18,7 +18,7 @@ export function loadProfile(text, old = {}) {
     coins: first ? 300 + done * 80 : count(raw.coins), xp: first ? done * 60 : count(raw.xp), own: Object.fromEntries(kinds.map(k => [k, ids(k, raw.own?.[k])])), look: {},
     daily: { last: typeof raw.daily?.last === 'string' ? raw.daily.last : '', streak: count(raw.daily?.streak) % 8 },
     quests: { day: typeof raw.quests?.day === 'string' ? raw.quests.day : '', list: Array.isArray(raw.quests?.list) ? raw.quests.list.filter(q => QUESTS[q?.id]).map(q => ({ id: q.id, have: count(q.have), paid: !!q.paid })) : [], games: Array.isArray(raw.quests?.games) ? raw.quests.games.filter(g => GAMES.includes(g)) : [] },
-    records: {}, seen: {}, matches: count(raw.matches), wins: count(raw.wins), pushes: count(raw.pushes), fresh: first && !old.stats,
+    dare: { day: typeof raw.dare?.day === 'string' ? raw.dare.day : '', best: Number.isFinite(raw.dare?.best) ? raw.dare.best : null, tries: count(raw.dare?.tries) }, records: {}, seen: {}, matches: count(raw.matches), wins: count(raw.wins), pushes: count(raw.pushes), fresh: first && !old.stats,
   };
   for (const [k, v] of Object.entries(raw.records ?? {})) if ((GAMES.includes(k) || k.startsWith('pista')) && Number.isFinite(v)) p.records[k] = v;
   for (const g of GAMES.concat('corrida')) if (count(raw.seen?.[g])) p.seen[g] = count(raw.seen[g]);
@@ -28,6 +28,18 @@ export function loadProfile(text, old = {}) {
   return p;
 }
 export const owns = (p, stats, kind, id) => id === 0 || p.own[kind]?.includes(id) || (kind === 'skin' && id > 0 && id <= 31 && !!stats && hasSkin(stats, id));
+
+// ---------- desafio do dia: o mesmo jogo, com o mesmo sorteio, para todo mundo ----------
+const DARES = ['torre', 'esmaga', 'mira', 'balao', 'acha', 'contas', 'bandeiras', 'memoria', 'danca', 'crono', 'pescaria', 'lenhador', 'letra', 'cortrocada', 'labirinto', 'naoaperta', 'pula', 'voa', 'giragira', 'equilibra'];
+export const DARE_COINS = 80;
+const hash = (day, n) => [...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261 + n);
+export function dare(day = today()) { const [y, m, d] = day.split('-').map(Number), n = Math.round(Date.UTC(y, m - 1, d) / 864e5), lap = shuffle(DARES, rng(Math.floor(n / DARES.length) + 11)); return { game: lap[n % DARES.length], seed: hash(day, 1) % 2 ** 31, track: 0, speed: 1.1, daily: day }; }
+export const dareBest = (p, day = today()) => p.dare.day === day ? p.dare.best : null;
+// Guarda a melhor tentativa do dia e paga só na primeira.
+export function playedDare(p, { score, failed }, survival, day) {
+  if (p.dare.day !== day) p.dare = { day, best: null, tries: 0 }; p.dare.tries++; const ok = score != null && (survival || !failed); let coins = 0;
+  const better = ok && (p.dare.best == null || score > p.dare.best); if (better) { if (p.dare.best == null) { coins = DARE_COINS; p.coins += coins; } p.dare.best = Math.round(score * 100) / 100; } return { coins, better };
+}
 
 // ---------- nível ----------
 export function levelOf(xp) { let level = 1, need = 120; while (xp >= need) { xp -= need; level++; need = 120 + (level - 1) * 45; } return { level, have: xp, need }; }

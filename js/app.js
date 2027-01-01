@@ -5,7 +5,7 @@ import { Session } from './session.js';
 import { ERRORS } from './net.js';
 import { EMOTES, cleanCode, LIVE } from './rules.js';
 import { COLORS } from './heroes.js';
-import { waiting } from './profile.js';
+import { waiting, count1, dare } from './profile.js';
 import { setupSettings, settings } from './settings.js';
 import { stage } from './view3d.js';
 import { volumes, sfx, voice, music, preload } from './audio.js';
@@ -86,7 +86,7 @@ function practice(only) {
   sfx('tap'); end(); solo = only ?? null; begin(Session.practice(look, on, 3)); held = null;
   session.host.skill = { 0: 0, 2: 2 }[store.get('ip-robos')] ?? 1; if (solo) session.host.startOnly(solo); else session.host.lobby();
 }
-function invited() { const c = cleanCode(location.hash), ok = c.length === 4; $('invited').hidden = !ok; $('invited').textContent = `Entrar na sala ${c}`; $('create').classList.toggle('yellow', !ok); $('create').classList.toggle('white', ok); if (ok) $('code').value = c; }
+function invited() { const c = cleanCode(location.hash), ok = c.length === 4 && !/desafio/i.test(location.hash); $('invited').hidden = !ok; $('invited').textContent = `Entrar na sala ${c}`; $('create').classList.toggle('yellow', !ok); $('create').classList.toggle('white', ok); if (ok) $('code').value = c; }
 
 // ---------- sair e pausar ----------
 async function leave(quiet) {
@@ -109,14 +109,14 @@ function back() { if (!session) return home(); if (held) { const m = held; held 
 
 // ---------- começo ----------
 setupSettings({ onChange: s => { volumes(); stage?.quality(s.quality); reserve(); }, onTry: k => { if (k === 'sound') sfx('moeda'); if (k === 'voice') voice('boa'); } });
-setupPlay({ show, paint }); setupControls();
-setupHome({ show, practice, looked: () => { if (session && !session.practice) session.send({ type: 'look', ...look() }); else if (session?.host) session.host.receive('eu', { type: 'look', ...look() }); } });
+setupPlay({ show, paint, pushed: () => { me.pushes++; const q = count1(me, 'empurrar'); if (q) toast('Missão do dia completa!', `${q.text}. Pegue em Recompensas.`, h('span.coin.huge')); } }); setupControls();
+setupHome({ show, practice, dare: () => practice(dare()), looked: () => { if (session && !session.practice) session.send({ type: 'look', ...look() }); else if (session?.host) session.host.receive('eu', { type: 'look', ...look() }); } });
 setupLobby({ show, closet: () => openCloset('avatar') }); setupResults({ show, paint, session: () => session });
 for (const b of document.querySelectorAll('.page .back')) b.onclick = () => { sfx('back'); back(); };
 $('name').value = myName(); $('name').oninput = e => { setName(e.target.value); $('error').textContent = ''; };
 $('code').oninput = e => { e.target.value = cleanCode(e.target.value); };
 $('create').onclick = create; $('joinForm').onsubmit = e => { e.preventDefault(); enter(cleanCode($('code').value)); }; $('practice').onclick = () => practice(); $('invited').onclick = () => enter(cleanCode(location.hash));
-addEventListener('hashchange', invited); invited();
+addEventListener('hashchange', invited); invited(); if (/^#desafio$/i.test(location.hash)) $('dare').classList.add('wow');
 if (!stage) { document.body.classList.add('no3d'); $('error').textContent = 'Este aparelho não conseguiu abrir o 3D. Atualize o navegador ou tente em outro aparelho.'; $('create').disabled = $('practice').disabled = true; }
 document.fonts.ready.then(() => { goHome(); $('boot').classList.add('bye'); document.body.classList.remove('booting'); setTimeout(() => $('boot').remove(), 500); if (me.fresh) { me.fresh = false; save(); toast('Bem-vindo à turma!', 'Você ganhou 300 moedas para gastar na loja.', h('span.coin.huge')); } else if (waiting(me)) toast('Tem recompensa esperando!', 'Toque em Recompensas para pegar.', h('span.tick', icon('gift'))); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});

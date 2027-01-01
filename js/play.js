@@ -10,7 +10,7 @@ import { Demo } from './demo.js';
 import { stage, play as onFrame } from './view3d.js';
 import { heroesIn, bubble } from './stage.js';
 import { settings, buzz } from './settings.js';
-import { sfx, voice, music, fx, hush } from './audio.js';
+import { sfx, voice, music, fx, hush, cry } from './audio.js';
 import { me as mine, face } from './me.js';
 import { titleOf, keysBlock } from './texts.js';
 
@@ -85,7 +85,7 @@ function frame(_, dt) {
     clearInput();
     if (game.event) happen(game.event);
     for (const d of game.out?.splice(0) ?? []) play.send({ type: 'act', n: round.n, d: d.map(v => Math.round(v * 100) / 100) });
-    for (const hit of game.hits?.splice(0) ?? []) { play.send({ type: 'hit', n: round.n, ...hit }); arena.hit?.(hit); play.pushed = (play.pushed ?? 0) + 1; }
+    for (const hit of game.hits?.splice(0) ?? []) { play.send({ type: 'hit', n: round.n, ...hit }); arena.hit?.(hit); play.pushed = (play.pushed ?? 0) + 1; ui.pushed?.(); cryOf(hit.to); }
     if (game.passed != null) { play.send(typeof game.passed === 'object' ? { type: 'pass', ...game.passed } : { type: 'pass', seq: game.passed }); game.passed = null; }
   }
   if (!play) return;
@@ -105,6 +105,7 @@ function finish(r, last) {
   if (last) { voice('uau'); flash('VENCEU!', 'go'); buzz(150); }
   if (!last) play.send({ type: 'result', n: round.n, ...r }); // por último: pode encerrar a rodada na hora
 }
+const cryOf = (color, vol = 0.45) => { const p = play.ctx.players.find(p => p.color === color); if (p && Math.random() < 0.6) cry(p.avatar, vol); };
 // O mesmo acontecimento soa diferente em cada minigame
 const SOUND = { lenhador: { thud: 'chop', falsa: 'hit' }, mira: { moeda: 'splat', falsa: 'whoosh' }, balao: { moeda: 'good', hit: 'pop' }, pescaria: { moeda: 'splash', falsa: 'bad' }, acha: { moeda: 'good', falsa: 'no' }, copos: { moeda: 'good', falsa: 'bad' }, torre: { falsa: 'fall' }, memoria: { falsa: 'bad' }, batatinha: { falsa: 'bad' }, entrega: { tap: 'whoosh', moeda: 'good' }, chaocai: { thud: 'thud' } };
 function happen(name) { name = SOUND[play.round.game]?.[name] ?? name; sfx(name); if (['punch', 'ouch', 'crash', 'bomba', 'fall'].includes(name)) buzz(name === 'ouch' ? 60 : 30); }
@@ -121,7 +122,7 @@ export function hearPlay(m) {
       play.seen[m.id] = { d: m.d, at: now, vx: ok ? (m.d[0] - o.d[0]) / dt : 0, vy: ok ? (m.d[1] - o.d[1]) / dt : 0 }; play.peers[m.id] = m.d; return tally(m.id, m.d);
     }
     case 'act': if (same) game.act?.({ from: m.from, mine: m.id === play.id, k: m.k, d: m.d }); return;
-    case 'hit': if (!same) return; if (m.to === play.color) { game.hit?.(m); sfx('ouch'); buzz(60); play.arena?.hit?.(m); } else if (m.from !== play.color) play.arena?.hit?.(m); return;
+    case 'hit': if (!same) return; if (m.to === play.color) { game.hit?.(m); sfx('ouch'); buzz(60); cryOf(m.to, 0.7); play.arena?.hit?.(m); } else if (m.from !== play.color) play.arena?.hit?.(m); return;
     case 'bomb': if (same) { game.bomb?.(m); sfx(m.holder === play.id ? 'bomba' : 'tick'); if (m.holder === play.id) buzz(80); } return;
     case 'boom': if (same) { game.explode?.(round.game === 'batata' ? m.holder : m.color); sfx('boom'); buzz(200); if (m.holder === play.id && round.game === 'pegabomba') { play.sent = true; overlay('wait', h('span', 'Explodiu! Torça pelos outros.')); } } return;
     case 'hurry': if (same && 'limit' in game) { game.limit = Math.min(game.limit, game.t + m.secs); if (!game.done) { flash(`${m.secs} s!`); sfx('ready'); } } return;

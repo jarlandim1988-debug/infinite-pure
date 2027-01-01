@@ -4,7 +4,7 @@ import { me, stats, save, face, look } from './me.js';
 import { HEROES } from './heroes.js';
 import { MISSIONS, progress, isDone } from './missions.js';
 import { ITEMS, KINDS, NONE, find, offers } from './catalog.js';
-import { owns, buy, levelOf, quests, takeQuest, takeDaily, canDaily, nextStreak, DAILY, waiting, today } from './profile.js';
+import { dare, dareBest, DARE_COINS, owns, buy, levelOf, quests, takeQuest, takeDaily, canDaily, nextStreak, DAILY, waiting, today } from './profile.js';
 import { GROUPS, BUDDIES, groupOf } from './rules.js';
 import { INFO, GUIDE } from './arenas.js';
 import { TRACKS } from './track.js';
@@ -37,6 +37,7 @@ export function goHome() {
   $('tiles').replaceChildren(...[
     ['crown', 'Personagem', 'pink', () => openCloset('avatar'), 0], ['bag', 'Loja', 'orange', openShop, 0], ['gift', 'Recompensas', 'purple', openRewards, n], ['pad', 'Minigames', 'teal', openGallery, 0],
   ].map(([i, text, color, go, b]) => h('button.tile.' + color, { onclick: () => { sfx('tap'); go(); } }, icon(i), h('span', text), badge(b))));
+  const d = dare(), best = dareBest(me); $('dare').replaceChildren(h('b', 'Desafio do dia'), h('small', best == null ? [INFO[d.game].name, ' ', coins(DARE_COINS)] : [INFO[d.game].name, ' ', recordText(d.game, best)])); $('dare').onclick = ui.dare;
   home3d = scene($('hero'), st => homeScene(st, me.look)); who(); drawTop();
 }
 function who() { const k = HEROES[me.look.avatar]; $('who').replaceChildren(h('b', k.name), k.trait); }
@@ -105,6 +106,7 @@ function drawRewards() {
     can ? h('button.big.green', { onclick: () => { const c = takeDaily(me); if (c) got(c, `Dia ${me.daily.streak} seguido. Volte amanhã!`); } }, `Pegar ${DAILY[n - 1]} moedas`) : h('p', 'Prêmio de hoje já foi. Volte amanhã para continuar a sequência!'),
     h('h3', 'Missões de hoje'),
     h('ul.list', list.map(q => h('li' + (q.paid ? '.paid' : q.done ? '.done' : ''), h('div', h('b', q.text), h('i.bar', h('u', { style: { width: q.have / q.goal * 100 + '%' } })), h('small', `${q.have}/${q.goal}`)), q.paid ? h('span', icon('check'), 'Pego') : h('button.mini' + (q.done ? '.green' : ''), { disabled: !q.done, onclick: () => { const c = takeQuest(me, q.id); if (c) got(c, q.text); } }, coins(q.coins))))),
+    h('h3', 'Seus números'), h('div.facts', [[me.matches, 'partidas'], [me.wins, 'vitórias'], [me.pushes, 'empurrões'], [Object.keys(me.records).length, 'recordes']].map(([n, t]) => h('div', h('b', n.toLocaleString('pt-BR')), h('small', t)))),
     h('h3', 'Missões de skins', h('small', ` ${MISSIONS.filter(m => isDone(stats, m)).length} de ${MISSIONS.length}`)),
     h('ul.list', [...MISSIONS].sort((a, b) => order(a) - order(b)).map(m => { const v = progress(stats, m), ok = v >= m.goal; return h('li' + (ok ? '.paid' : ''), face({ avatar: me.look.avatar, skin: m.id }), h('div', h('b', `${m.skin}: ${m.title}`), h('small', m.desc), !ok && h('i.bar', h('u', { style: { width: v / m.goal * 100 + '%' } }))), ok ? h('span', icon('check'), 'Sua') : h('small', `${v}/${m.goal}`)); })));
 }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadProfile, owns, buy, levelOf, gainXp, takeDaily, canDaily, nextStreak, DAILY, quests, QUESTS, count1, takeQuest, waiting, playedRound, playedMatch, today } from '../js/profile.js';
+import { loadProfile, owns, buy, levelOf, gainXp, takeDaily, canDaily, nextStreak, DAILY, quests, QUESTS, dare, dareBest, playedDare, DARE_COINS, count1, takeQuest, waiting, playedRound, playedMatch, today } from '../js/profile.js';
 import { ITEMS, offers, priceOf, find } from '../js/catalog.js'; import { loadStats } from '../js/missions.js'; import { SKINS, TRAILS_MAX, DANCES_MAX, KARTS_MAX } from '../js/rules.js';
 test('loja: tudo que existe tem preço, e cada coisa uma vez só', () => {
   const ids = k => ITEMS[k].map(i => i.id).sort((a, b) => a - b), to = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -25,4 +25,9 @@ test('nível sobe e dá moedas; recorde só conta quando melhora', () => {
   assert.equal(playedRound(p, { game: 'esmaga', score: 20, failed: false, spot: 1, gained: 100 }).record, false); assert.equal(playedRound(p, { game: 'esmaga', score: 18, failed: false, spot: 2, gained: 70 }).record, false); assert.equal(playedRound(p, { game: 'esmaga', score: 25, failed: false, spot: 1, gained: 100 }).record, true); assert.equal(playedRound(p, { game: 'esmaga', score: 99, failed: true, spot: 2, gained: 35 }).record, false); assert.equal(p.records.esmaga, 25); assert.equal(p.seen.esmaga, 4);
   playedRound(p, { game: 'corrida', track: 1, score: 940, failed: false, spot: 1, gained: 100 }); assert.equal(p.records.pista1, 940); assert.equal(loadProfile(JSON.stringify(p)).records.pista1, 940);
   const r = playedMatch(p, { place: 1, total: 500, rounds: 5, humans: 3, practice: false }), t = playedMatch(p, { place: 1, total: 500, rounds: 5, humans: 1, practice: true }); assert.ok(r.coins > t.coins && r.xp > t.xp); assert.equal(p.matches, 2);
+});
+
+test('desafio do dia: igual para todos, muda todo dia, não repete em 20 dias e paga uma vez', () => {
+  const d = n => today(new Date(2027, 0, 1 + n, 12)), list = Array.from({ length: 400 }, (_, i) => dare(d(i))); assert.deepEqual(dare(d(3)), dare(d(3))); assert.equal(new Set(list.map(x => x.seed)).size, 400); assert.equal(new Set(list.slice(0, 60).map(x => x.game)).size, 20);
+  const p = loadProfile(null), c = p.coins, day = d(0); assert.equal(dareBest(p, day), null); assert.deepEqual(playedDare(p, { score: 3, failed: true }, false, day), { coins: 0, better: false }); assert.deepEqual(playedDare(p, { score: 9, failed: false }, false, day), { coins: DARE_COINS, better: true }); assert.deepEqual(playedDare(p, { score: 7, failed: false }, false, day), { coins: 0, better: false }); assert.equal(playedDare(p, { score: 12, failed: false }, false, day).coins, 0); assert.equal(p.coins, c + DARE_COINS); assert.equal(dareBest(p, day), 12); assert.equal(dareBest(p, d(1)), null); const q = loadProfile(JSON.stringify(p)); assert.equal(dareBest(q, day), 12); assert.equal(q.dare.tries, 4);
 });
