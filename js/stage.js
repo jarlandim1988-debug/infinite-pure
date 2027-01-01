@@ -82,10 +82,10 @@ export function label(text, color = '#ffffff', size = 0.42) {
 }
 // Personagem de um jogador, com nome, anel na cor dele e seta se for você.
 export function actor(p, me, scale = 1) {
-  const h = new Hero(p.avatar, p.skin), color = COLORS[p.color ?? 0], g = h.root; g.scale.setScalar(scale);
+  const h = new Hero(p.avatar, p.skin, { dance: p.dance }), color = COLORS[p.color ?? 0], g = h.root; g.scale.setScalar(scale);
   const r = new T.Mesh(new T.RingGeometry(0.62, 0.8, 32), new T.MeshBasicMaterial({ color, toneMapped: false })); r.rotation.x = -Math.PI / 2; r.position.y = 0.03; r.userData.own = true; g.add(r); h.ring = r;
-  const mine = p.id === me; h.tag = label(mine ? 'VOCÊ' : p.name, color, 0.5); h.tag.position.y = 3.05; g.add(h.tag);
-  if (mine) { h.arrow = prop('seta'); h.arrow.position.y = 3.7; g.add(h.arrow); }
+  const mine = p.id === me; h.tag = label(mine ? 'VOCÊ' : p.name, color, 0.5); h.tag.position.y = Math.max(3.05, h.high + .3); g.add(h.tag);
+  if (mine) { h.arrow = prop('seta'); h.arrow.position.y = h.tag.position.y + .65; g.add(h.arrow); }
   if (p.gone) g.visible = false;
   h.p = p; return h;
 }
@@ -97,8 +97,9 @@ export function portrait(kind, skin = 0, ko = false) {
   if (!saved.has(key)) {
     try {
       if (!shot) { const cv = document.createElement('canvas'), r = make(cv, { preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(176, 176, false); const scene = new T.Scene(); lights(scene, r, 0); shot = { cv, r, scene, cam: new T.PerspectiveCamera(26, 1, 0.1, 40) }; }
-      const h = new Hero(kind, skin); h.phase = h.t = 0; for (let i = 0; i < 20; i++) h.pose(0.05, kind === 1 ? 'idle' : 'idle'); h.root.rotation.set(0, ko ? -0.5 : 0.3, ko ? 0.5 : 0);
-      shot.scene.add(h.root); shot.cam.position.set(0, 2.3, 5.6); shot.cam.lookAt(0, 1.78, 0); shot.r.render(shot.scene, shot.cam); shot.scene.remove(h.root);
+      const h = new Hero(kind, skin); h.phase = h.t = 0; for (let i = 0; i < 20; i++) h.pose(0.05, 'idle'); h.look(ko ? 2 : 0); h.root.rotation.set(0, ko ? -0.5 : 0.3, ko ? 0.5 : 0);
+      // chapéu alto: a câmera se afasta para caber inteiro
+      shot.scene.add(h.root); const far = Math.max(1, (h.high - .55) / 2.4); shot.cam.position.set(0, .52 + 1.78 * far, 5.6 * far); shot.cam.lookAt(0, .52 + 1.26 * far, 0); shot.r.render(shot.scene, shot.cam); shot.scene.remove(h.root);
       const c = document.createElement('canvas'); c.width = c.height = 176; const x = c.getContext('2d'); if (ko) x.filter = 'saturate(.35) brightness(.8)'; x.drawImage(shot.cv, 0, 0); saved.set(key, c);
     } catch { saved.set(key, out); }
   }

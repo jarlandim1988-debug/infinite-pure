@@ -1,0 +1,41 @@
+<!DOCTYPE html><meta charset="utf-8"><base href="../"><body style="margin:0;background:#cfc8dd;font:700 15px sans-serif"><canvas id="c" style="display:block"></canvas><script type="module">
+// Folhas de conferência do visual. ?ver=skins&s=32,33&k=0,5&vistas=1 | manias | dancas&d=1,2&k=0,2,4,7 | golpes | rosto | rastros | fila&d=9 | retratos
+import * as T from '../vendor/three.js'; import { Stage, actor, portrait } from '../js/stage.js'; import { Hero, HEROES, DANCES, SHOP_SKINS } from '../js/heroes.js'; import { island } from '../js/props.js';
+const q = new URLSearchParams(location.search), ver = q.get('ver') ?? 'skins', nums = (k, d) => (q.get(k) ?? d).split(',').map(Number), W = +(q.get('w') ?? 200), HT = +(q.get('h') ?? W), c = document.getElementById('c'), x = c.getContext('2d'), st = new Stage(); st.dpr = 1;
+const box = document.createElement('div'); box.style = `position:fixed;left:-9999px;width:${W}px;height:${HT}px`; document.body.append(box); st.mount(box);
+const sheet = (cols, rows) => { c.width = cols * W; c.height = rows * HT; x.fillStyle = '#bfe3f5'; x.fillRect(0, 0, c.width, c.height); x.font = '700 14px sans-serif'; x.textBaseline = 'top'; };
+const cell = (i, j, text = '') => { st.render(.001); x.drawImage(st.canvas, i * W, j * HT, W, HT); x.strokeStyle = '#8aa'; x.strokeRect(i * W + .5, j * HT + .5, W, HT); x.fillStyle = '#1c1230'; x.fillText(text, i * W + 4, j * HT + 3); };
+const floor = (w = 3.4) => { const m = island(w, w, '#fff0b8', '#ffe59a'); m.userData.keep = true; return m; };
+const play = (h, mode, secs, o, dt = 1 / 60) => { for (let t = 0; t < secs - 1e-6; t += dt) h.pose(Math.min(dt, secs - t), mode, typeof o === 'function' ? o(t) : o); };
+const only = h => { st.set.clear(); st.set.add(h.root); };
+if (ver === 'skins') {
+  const list = nums('s', '32,33'), cols = +(q.get('cols') ?? 8), who = nums('k', '0,1,2,3,4,5,6,7,8,9,10,11'), views = [[0, [0, .16, 1]], [-.75, [0, .42, 1]]].slice(0, +(q.get('vistas') ?? 2)); sheet(cols, Math.ceil(list.length * who.length * views.length / cols)); let n = 0;
+  for (const s of list) for (const [ry, dir] of views) for (const k of who) { const h = new Hero(k, s); play(h, 'idle', .8); h.look(0); h.root.rotation.y = ry; only(h); const top = Math.max(2.8, h.high ?? 3); st.look([0, (top + .95) / 2, 0], dir, 1.9, top - .75); cell(n % cols, Math.floor(n / cols), `${s} ${HEROES[k].name.split(' ')[0]}`); n++; }
+}
+if (ver === 'dancas') {
+  const ds = nums('d', '1'), ks = nums('k', '0,2,4,7'), N = +(q.get('n') ?? 12), from = +(q.get('de') ?? .1), step = +(q.get('passo') ?? .17), skin = +(q.get('skin') ?? 0); sheet(N, ds.length * ks.length); let row = 0;
+  for (const d of ds) for (const k of ks) { const h = new Hero(k, skin, { dance: d }), f = floor(); play(h, 'idle', .3); st.set.clear(); st.set.add(h.root, f); play(h, 'win', from); for (let i = 0; i < N; i++) { st.look([0, 1.45, 0], [.12, .1, 1], 2.9, 3.5); cell(i, row, `${DANCES[d].name} ${(from + i * step).toFixed(2)}`); play(h, 'win', step); } row++; }
+}
+if (ver === 'golpes') {
+  const ks = nums('k', '0,2,4,7,6'), N = 12; sheet(N, ks.length * 2); let row = 0;
+  for (const k of ks) for (const mode of ['shove', 'hurt']) { const h = new Hero(k, 0), f = floor(), len = mode === 'shove' ? .17 : .4; h.root.rotation.y = .9; st.set.clear(); st.set.add(h.root, f); play(h, 'run', .5); let t = 0; for (let i = 0; i < N; i++) { st.look([0, 1.45, 0], [.05, .12, 1], 2.9, 3.5); const m = i < 1 ? 'run' : t < len ? mode : 'run'; cell(i, row, `${m} ${t.toFixed(3)}`); if (i) t += mode === 'shove' ? .034 : .05; play(h, i && t <= len + .01 ? mode : i ? 'run' : mode, i ? (mode === 'shove' ? .034 : .05) : 1 / 60); } row++; }
+}
+if (ver === 'manias') {
+  const ks = nums('k', '3,7'), N = 12; sheet(N, ks.length * 7); let row = 0;
+  for (const k of ks) { for (let n = 0; n < 5; n++) { const h = new Hero(k, 0), f = floor(), len = [2.3, 1.5, .75, 1.7, 1.8][n]; play(h, 'idle', .5); h.anim.fidget = n; h.anim.act = h.t; st.set.clear(); st.set.add(h.root, f); for (let i = 0; i < N; i++) { st.look([0, 1.45, 0], [.1, .12, 1], 2.9, 3.5); cell(i, row, `mania ${n} ${(i * len / N).toFixed(2)}`); play(h, 'idle', len / N); } row++; }
+    for (const lean of [0, 1]) { const h = new Hero(k, 0), f = floor(); play(h, 'run', .6, { lean }); h.root.rotation.y = .6; st.set.clear(); st.set.add(h.root, f); for (let i = 0; i < N; i++) { st.look([0, 1.45, 0], [.1, .12, 1], 2.9, 3.5); cell(i, row, `corre, curva ${lean}`); play(h, 'run', .035, { lean }); } row++; } }
+}
+if (ver === 'rosto') {
+  const skins = nums('s', '0'); sheet(12, skins.length * 3); skins.forEach((s, j) => { for (let k = 0; k < 12; k++) for (const [i, look] of [0, 1, 2].entries()) { const h = new Hero(k, s); play(h, 'idle', .5); h.look(look); h.root.rotation.y = .3; only(h); st.look([0, 1.85, 0], [0, .12, 1], 1.5, 1.5); cell(k, j * 3 + i, ['aberto', 'piscando', 'X'][look]); } });
+}
+if (ver === 'rastros') {
+  const { Trails, TRAILS } = await import('../js/trails.js'); sheet(4, 2);
+  for (let n = 1; n < TRAILS.length; n++) { const h = new Hero((n * 5) % 12, 0), f = island(9, 4, '#a7ec72', '#97dd60'), tr = new Trails(st.scene); st.set.clear(); st.set.add(h.root, f); h.root.rotation.y = Math.PI / 2 - .25; for (let t = 0; t < 1.6; t += 1 / 60) { h.root.position.set(-4.4 + t * 4.6, 0, t * .35); h.pose(1 / 60, 'run', { speed: 1 }); tr.emit(n, h.root.position.x, 0, h.root.position.z, 1 / 60, 4.6); tr.update(1 / 60); } st.look([.6, 1, 0], [0, .5, 1], 7, 4); cell((n - 1) % 4, Math.floor((n - 1) / 4), TRAILS[n].name); tr.dispose(); }
+}
+if (ver === 'fila') {
+  const d = nums('d', '9'), times = nums('t', '0.5,1.1'); sheet(1, d.length * times.length); let row = 0;
+  for (const n of d) for (const at of times) { st.set.clear(); st.set.add(island(13, 4, '#ff9ecb', '#ff86bb')); for (let i = 0; i < 8; i++) { const h = actor({ id: 'p' + i, name: ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fê', 'Gabi', 'Hugo'][i], avatar: (i * 5 + 1) % 12, color: i, skin: [0, 37, 44, 0, 32, 47, 0, 41][i], dance: n || (i % 10 + 1) }, 'p0', 1); h.root.position.x = (i - 3.5) * 1.6; play(h, 'win', at); st.set.add(h.root); } st.look([0, 1.5, 0], [0, .15, 1], 13, 4.4); cell(0, row++, DANCES[n].name + ' ' + at); }
+}
+if (ver === 'retratos') { const list = nums('s', '0,32,37,44,45,46,47'); c.width = 12 * 132; c.height = list.length * 132; x.fillStyle = '#ece6f6'; x.fillRect(0, 0, c.width, c.height); list.forEach((s, j) => { for (let k = 0; k < 12; k++) x.drawImage(portrait(k, s, q.get('ko') === '1'), k * 132, j * 132, 132, 132); }); }
+document.title = 'ok';
+</script>

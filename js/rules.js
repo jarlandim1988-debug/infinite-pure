@@ -7,7 +7,8 @@ export const DURATION = { desvia: 12, batata: 15, naoaperta: 10, pega: 12, esmag
 export const TIMES = { roulette: 2, order: 1.5, grace: 3, scores: 3.5, tutorial: 20, hurry: 20 };
 export const MAX_PLAYERS = 8;
 export const MAX_ROUNDS = 10;
-export const SKINS = 31;
+export const SKINS = 47; // de 1 a 31 por missão, de 32 a 47 na loja
+export const TRAILS_MAX = 8, DANCES_MAX = 10, KARTS_MAX = 7;
 export const BUDDIES = 12;
 
 export function rng(seed) {
