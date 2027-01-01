@@ -120,4 +120,4 @@ addEventListener('hashchange', invited); invited();
 if (!stage) { document.body.classList.add('no3d'); $('error').textContent = 'Este aparelho não conseguiu abrir o 3D. Atualize o navegador ou tente em outro aparelho.'; $('create').disabled = $('practice').disabled = true; }
 document.fonts.ready.then(() => { goHome(); $('boot').classList.add('bye'); document.body.classList.remove('booting'); setTimeout(() => $('boot').remove(), 500); if (me.fresh) { me.fresh = false; save(); toast('Bem-vindo à turma!', 'Você ganhou 300 moedas para gastar na loja.', h('span.coin.huge')); } else if (waiting(me)) toast('Tem recompensa esperando!', 'Toque em Recompensas para pegar.', h('span.tick', icon('gift'))); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (location.hostname === 'localhost') Object.assign(window, { rodada: current, sessao: () => session, perfil: me }); // só para os testes
+if (location.hostname === 'localhost') Object.assign(window, { rodada: current, sessao: () => session, perfil: me, palco: stage }); // só para os testes

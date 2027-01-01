@@ -1,55 +1,56 @@
-// Partida real entre três navegadores. Uso: node tests/e2e.mjs <pasta node_modules com "peer"> <pasta das capturas>
+// Salas de verdade entre navegadores. Uso: node tests/e2e.mjs <pasta node_modules com "peer"> <pasta das capturas> <porta> <partida|troca|queda|corrida>
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module'; import assert from 'node:assert/strict';
-const [, , mods, out, port = '8123'] = process.argv, MODE = process.argv[5] ?? 'minigames', ROUNDS = MODE === 'corrida' ? 1 : 2, req = createRequire(mods + '/x.js');
-const { PeerServer } = req('peer'); const { chromium } = createRequire('/usr/lib/node_modules/')('playwright');
-const root = new URL('..', import.meta.url).pathname, mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const [, , mods, out, port = '8123', CASE = 'partida'] = process.argv, { PeerServer } = createRequire(mods + '/x.js')('peer'), { chromium } = createRequire('/usr/lib/node_modules/')('playwright');
+const root = new URL('..', import.meta.url).pathname, mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json' };
 const web = http.createServer(async (q, r) => { const p = q.url.split('?')[0]; try { const b = await readFile(root + (p === '/' ? 'index.html' : p)); r.setHeader('content-type', mime[p === '/' ? 'html' : p.split('.').pop()] ?? 'text/plain'); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(+port);
-const broker = PeerServer({ host: '127.0.0.1', port: +port + 1000, path: '/' });
+const broker = PeerServer({ host: '127.0.0.1', port: +port + 1000, path: '/' }), T = Date.now(), log = (...a) => console.log(((Date.now() - T) / 1000).toFixed(1) + 's', ...a);
 const b = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-features=WebRtcHideLocalIpsWithMdns'] }), errors = [];
-const url = 'http://localhost:' + port + '/?broker=' + (+port + 1000);
-async function open(name, vp, hash = '') { const x = await b.newContext({ viewport: vp, hasTouch: vp.width < 500 }); const p = await x.newPage(); await p.addInitScript(() => localStorage.setItem('ip-config', JSON.stringify({ quality: 'leve' }))); p.on('pageerror', e => errors.push(name + ': ' + e.stack)); if (name === 'Ana') await p.addInitScript(() => { localStorage.setItem('ip-missoes', '{"vitorias":3}'); localStorage.setItem('ip-skin', '11'); }); await p.goto(url + hash); await p.fill('#name', name); return p; }
-const shot = (p, n) => p.screenshot({ path: `${out}/${n}.png` });
+async function open(name, hash = '', vp = { width: 390, height: 700 }) {
+  const x = await b.newContext({ viewport: vp, hasTouch: vp.width < 500 }), p = await x.newPage(); p.setDefaultTimeout(20000); p.who = name;
+  await p.addInitScript(n => { localStorage.setItem('ip-config', JSON.stringify({ quality: 'leve', music: 0, sound: 0, voice: 0 })); localStorage.setItem('ip-nome', n); }, name);
+  p.on('pageerror', e => errors.push(`${name}: ${e.message} ${(e.stack ?? '').split('\n')[1]}`)); p.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_|404/.test(m.text())) errors.push(`${name} console: ${m.text()}`); });
+  await p.goto(`http://localhost:${port}/?broker=${+port + 1000}${hash}`); await p.waitForSelector('#boot', { state: 'detached', timeout: 30000 }); await p.evaluate(() => { window.palco.dpr = 0.35; }); return p; // desenha pequeno: aqui não há placa de vídeo
+}
+const shot = async (p, n) => { await p.evaluate(() => { window.palco.dpr = 1; }); await p.waitForTimeout(350); await p.screenshot({ path: `${out}/e-${CASE}-${n}.png` }); await p.evaluate(() => { window.palco.dpr = 0.35; }); }, on = (p, id, timeout = 20000) => p.waitForFunction(id => document.body.dataset.screen === id, id, { timeout });
+const people = p => p.$$eval('#people li:not(.add)', l => l.length), pool = (p, list) => p.evaluate(l => window.sessao().host.setPool(l), list), rounds = (p, n) => p.evaluate(n => window.sessao().host.setRounds(n), n);
+const rows = p => p.$$eval('#rows li', l => l.map(x => x.querySelector('.who span').textContent + ' ' + x.querySelector('.total').textContent).sort());
+async function room(first, ...rest) { await first.click('#create'); await on(first, 'lobby'); const code = await first.textContent('#roomCode'); for (const p of rest) { await p.fill('#code', code.toLowerCase()); await p.click('#joinForm button'); await on(p, 'lobby'); } await first.waitForFunction(n => document.querySelectorAll('#people li:not(.add)').length === n, rest.length + 1); return code; }
+const ready = async (...list) => { for (const p of list) { await on(p, 'tutorial', 25000); } for (const p of list) await p.click('#ready'); for (const p of list) await p.waitForFunction(() => window.rodada()?.phase === 'jogo', null, { timeout: 15000 }); };
+const mash = (p, ms) => p.evaluate(async ms => { const end = performance.now() + ms; while (performance.now() < end && window.rodada()?.phase === 'jogo') { dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key: ' ' })); await new Promise(r => setTimeout(r, 60)); } }, ms);
 try {
-  const ana = await open('Ana', { width: 900, height: 620 }), bia = await open('<b>Bia</b>', { width: 390, height: 844 });
-  await ana.waitForTimeout(700); await shot(ana, '1-inicio-pc'); await shot(bia, '1-inicio-cel');
-  await bia.fill('#code', 'ZZZZ'); await bia.click('#joinForm button'); await bia.waitForFunction(() => /Não achei/.test(document.querySelector('#error').textContent)); console.log('ok sala inexistente');
-  await ana.click('#create'); await ana.waitForSelector('#lobby:not([hidden])'); const code = await ana.textContent('#roomCode');
-  assert.ok(await ana.isDisabled('#start'));
-  await bia.fill('#code', code.toLowerCase()); await bia.click('#joinForm button'); await bia.waitForSelector('#lobby:not([hidden])');
-  const caio = await open('Caio', { width: 390, height: 844 }, '#' + code); assert.equal(await caio.inputValue('#code'), code); await caio.click('#joinForm button'); await caio.waitForSelector('#lobby:not([hidden])');
-  await ana.waitForFunction(() => document.querySelectorAll('#players li').length === 3); console.log('ok 3 na sala', code);
-  assert.match(await ana.textContent('#players'), /<b>Bia<\/b>/);
-  if (MODE === 'corrida') { await ana.click('[data-mode=corrida]'); await bia.waitForFunction(() => /corridas/.test(document.querySelector('#roundsTitle').textContent)); }
-  await ana.click('#rounds button:nth-child(' + ROUNDS + ')'); await bia.waitForFunction(n => document.querySelector('#rounds [aria-pressed=true]').textContent === String(n), ROUNDS);
-  await shot(ana, '2-sala-pc'); await shot(bia, '2-sala-cel');
-  await ana.click('#start');
-  const tarde = await open('Tarde', { width: 390, height: 844 }, '#' + code); await tarde.click('#joinForm button'); await tarde.waitForFunction(() => /já começou/.test(document.querySelector('#error').textContent)); console.log('ok recusa com partida em andamento'); await tarde.context().close();
-  for (let n = 1; n <= ROUNDS; n++) {
-    for (const p of n === 1 ? [ana, bia, caio] : [ana, bia]) await p.waitForSelector('#tutorial:not([hidden])', { timeout: 30000 });
-    if (n === 1) { await ana.waitForTimeout(1500); await shot(ana, '7-tutorial-pc'); await shot(bia, '7-tutorial-cel'); }
-    for (const p of n === 1 ? [ana, bia, caio] : [ana, bia]) await p.click('#ready');
-    for (const p of [ana, bia]) await p.waitForFunction(n => document.querySelector('#roundNo').textContent.includes(` ${n} de `) && document.querySelector('#gameName').textContent, n, { timeout: 40000 });
-    const g = await ana.textContent('#gameName'); assert.equal(g, await bia.textContent('#gameName'));
-    if (n === 1) await shot(bia, '3-ordem-cel');
-    if (n === 2) await shot(ana, '3-ordem-caos-pc');
-    await ana.waitForFunction(() => !document.querySelector('#overlay').textContent);
-    const slug = g.replace(/\W/g, ''), t0 = Date.now(); let pic = false;
-    while (!(await ana.isVisible('#board')) && Date.now() - t0 < (MODE === 'corrida' ? 14000 : 25000)) {
-      const T = Date.now() - t0;
-      if (!g.startsWith('Não')) await Promise.all([ana.keyboard.press('Space'), bia.touchscreen.tap(195, 420)]).catch(() => {});
-      if (g.startsWith('Pega')) await ana.keyboard.press(['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'][Math.floor(T / 400) % 4], { delay: 300 });
-      if (!pic && T > 1500) { pic = true; await shot(ana, `4-${n}-${slug}-pc`); await shot(bia, `4-${n}-${slug}-cel`); }
-      await ana.waitForTimeout(40);
-    }
-    if (MODE === 'corrida') { assert.ok(await ana.isVisible('#map')); assert.match(await bia.textContent('#hud'), /º(Volta|Acaba)/); console.log('ok corrida', await ana.textContent('#hud')); break; }
-    for (const p of [ana, bia]) await p.waitForSelector('#board:not([hidden])', { timeout: 8000 });
-    if (n === 1) { await shot(bia, '5-placar-cel'); await caio.context().close(); }
-    const rows = p => p.$$eval('#rows li', l => l.map(x => x.textContent)); assert.deepEqual(await rows(ana), await rows(bia)); console.log('ok rodada', n, g, await rows(ana));
+  if (CASE === 'partida') {
+    const [ana, bia, caio] = await Promise.all([open('Ana', '', { width: 1000, height: 640 }), open('<b>Bia</b>'), open('Caio')]); log('abriu');
+    await bia.fill('#code', 'ZZZZ'); await bia.click('#joinForm button'); await bia.waitForFunction(() => /Não achei/.test(document.querySelector('#error').textContent)); log('ok sala inexistente');
+    const code = await room(ana, bia, caio); log('ok 3 na sala', code); assert.ok((await ana.textContent('#people')).includes('<b>Bia</b>'), 'nome entra como texto');
+    await bia.click('#imReady'); await ana.waitForFunction(() => document.querySelectorAll('#people .ready').length === 2); await bia.click('#emotesLobby button:nth-child(6)');
+    await bia.click('#rules .line .mini:last-child'); await on(bia, 'closet'); await bia.click('#closetList li:nth-child(3) button'); await bia.click('#closet .back'); await on(bia, 'lobby'); await ana.waitForFunction(() => window.sessao().players.find(p => p.name.includes('Bia')).avatar === 2); log('ok pronto, reação e troca de visual na sala');
+    await pool(ana, ['esmaga', 'empurra']); await rounds(ana, 3); await ana.waitForTimeout(800); await shot(ana, 'sala-pc'); await shot(bia, 'sala-cel'); await ana.click('#start');
+    await ready(ana, bia, caio); const g1 = await ana.evaluate(() => window.rodada().round.game); assert.equal(g1, await bia.evaluate(() => window.rodada().round.game)); log('ok rodada 1', g1);
+    const tarde = await open('Tarde'); await tarde.fill('#code', code); await tarde.click('#joinForm button'); await tarde.waitForFunction(() => /em andamento/.test(document.querySelector('#boardTitle').textContent), null, { timeout: 12000 }).catch(() => log('atrasado chegou entre rodadas')); log('ok atrasado espera');
+    await Promise.all([mash(ana, 9000), mash(bia, 9000)]); await on(ana, 'board', 60000); await on(bia, 'board'); await ana.waitForTimeout(2300); assert.deepEqual(await rows(ana).then(l => l.map(x => x.replace('Você', 'Ana')).sort()), await rows(bia).then(l => l.map(x => x.replace('Você', '<b>Bia</b>')).sort())); await shot(bia, 'placar'); log('ok placar igual', await rows(ana)); await caio.context().close();
+    for (let n = 2; n <= 3; n++) { await ready(ana, bia, tarde); log('ok rodada', n, await ana.evaluate(() => window.rodada().round.game), 'dobro:', await ana.evaluate(() => window.rodada().round.double)); if (n === 2) { await ana.waitForTimeout(1200); await shot(bia, 'jogo-cel'); await shot(ana, 'jogo-pc'); } await Promise.all([mash(ana, 7000), mash(tarde, 7000)]); await on(ana, 'board', 60000); }
+    await ana.waitForSelector('#podium canvas', { timeout: 12000 }); await ana.waitForTimeout(900); await shot(ana, 'podio-pc'); assert.ok(await bia.isVisible('#gains')); await ana.click('#again'); await on(bia, 'lobby'); assert.equal(await people(bia), 3); log('ok de volta na sala, Caio saiu');
+    await ana.evaluate(() => { const p = window.sessao().players.find(p => p.name === 'Tarde'); window.sessao().kick(p.id); }); await tarde.waitForFunction(() => /tirou você/.test(document.querySelector('#error').textContent)); await bia.waitForFunction(() => document.querySelectorAll('#people li').length === 2); log('ok expulsar');
   }
-  if (MODE !== 'corrida') {
-  await ana.waitForSelector('#podium canvas', { timeout: 9000 }); await ana.waitForTimeout(1500); await shot(ana, '6-final-pc'); await shot(bia, '6-final-cel');
-  await ana.click('#again'); await bia.waitForSelector('#lobby:not([hidden])'); assert.equal(await bia.locator('#players li').count(), 2); console.log('ok jogar de novo, Caio saiu');
-  await ana.click('#start'); await bia.waitForSelector('#play:not([hidden])');
-  } await ana.click('#play .leave'); await bia.waitForFunction(() => /criou a sala saiu/.test(document.body.innerText), null, { timeout: 10000 }); console.log('ok anfitrião saiu');
-  for (const p of [ana, bia]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (CASE === 'troca') { // o dono fecha a aba no meio: outro assume e a partida vai até o fim
+    const [ana, bia, caio] = await Promise.all([open('Ana'), open('Bia'), open('Caio')]); await room(ana, bia, caio); await pool(ana, ['esmaga', 'acha']); await rounds(ana, 2); await ana.click('#start'); await ready(ana, bia, caio); log('rodada 1');
+    const before = Date.now(); await ana.close({ runBeforeUnload: false }); await ana.context().close(); await bia.waitForFunction(() => window.sessao()?.hosting, null, { timeout: 40000 }); log('ok Bia assumiu em', ((Date.now() - before) / 1000).toFixed(1) + 's'); await shot(caio, 'trocando');
+    await caio.waitForFunction(() => document.querySelector('#net').hidden, null, { timeout: 30000 }); log('ok Caio voltou');
+    for (;;) { await Promise.all([bia, caio].map(p => p.waitForFunction(() => ['tutorial'].includes(document.body.dataset.screen) || !document.querySelector('#podium').hidden, null, { timeout: 40000 }))); if (await bia.isVisible('#podium')) break; await ready(bia, caio); log('rodada', await bia.textContent('#roundNo')); await Promise.all([mash(bia, 8000), mash(caio, 8000)]); await on(bia, 'board', 40000); await on(caio, 'board'); }
+    assert.deepEqual((await rows(bia)).map(x => x.replace('Você', 'Bia')).sort(), (await rows(caio)).map(x => x.replace('Você', 'Caio')).sort()); log('ok pódio', await rows(bia)); await shot(caio, 'podio'); await bia.click('#again'); await on(caio, 'lobby'); assert.equal(await people(caio), 2);
+    const code = await bia.textContent('#roomCode'), dudu = await open('Dudu'); await dudu.fill('#code', code); await dudu.click('#joinForm button'); await on(dudu, 'lobby'); assert.equal(await people(dudu), 3); log('ok o mesmo código continua valendo');
+  }
+  if (CASE === 'queda') { // a internet de um cai por um instante: ele volta com os mesmos pontos
+    const [ana, bia] = await Promise.all([open('Ana'), open('Bia')]); await room(ana, bia); await ana.evaluate(() => window.sessao().host.setBots(1)); await pool(ana, ['esmaga', 'acha']); await rounds(ana, 2); await ana.click('#start'); await ready(ana, bia); await Promise.all([mash(ana, 6500), mash(bia, 6500)]); await on(ana, 'board', 30000); await on(bia, 'board'); await ana.waitForTimeout(400); const pts = await ana.evaluate(() => window.sessao().players.find(p => p.name === 'Bia').total); log('pontos da Bia', pts);
+    await bia.evaluate(() => { window.sessao().link.close(); window.sessao().lost('lost'); }); await bia.waitForFunction(() => !document.querySelector('#net').hidden); log('caiu'); await bia.waitForFunction(() => document.querySelector('#net').hidden, null, { timeout: 30000 }); const p = await ana.evaluate(() => window.sessao().host.rows().filter(p => p.name === 'Bia')); assert.equal(p.length, 1, 'não virou outra pessoa'); assert.equal(p[0].total, pts); assert.ok(!p[0].gone); log('ok voltou com', p[0].total);
+    for (const q of [ana, bia]) await q.waitForFunction(() => document.body.dataset.screen === 'tutorial' || !document.querySelector('#podium').hidden || /andamento/.test(document.querySelector('#boardTitle').textContent), null, { timeout: 30000 }); log('segue o jogo:', await bia.evaluate(() => document.body.dataset.screen)); await shot(bia, 'volta');
+    await ana.evaluate(() => { const s = window.sessao(); s.host.advance(60000); }); await ana.waitForSelector('#podium:not([hidden])', { timeout: 20000 }); await bia.waitForSelector('#podium:not([hidden])'); log('ok pódio nos dois');
+    await bia.click('#board .leave'); await on(bia, 'home'); await ana.waitForFunction(() => window.sessao().players.find(p => p.name === 'Bia').gone); log('ok saída avisada');
+  }
+  if (CASE === 'corrida') {
+    const [ana, bia] = await Promise.all([open('Ana', '', { width: 900, height: 560 }), open('Bia')]); await room(ana, bia); await ana.evaluate(() => window.sessao().host.setBots(3)); await ana.click('#rules .modes button:nth-child(2)'); await rounds(ana, 1); await bia.waitForFunction(() => document.querySelector('#rules .modes button:nth-child(2)').getAttribute('aria-pressed') === 'true'); await ana.click('#start'); await ready(ana, bia); await ana.waitForTimeout(9000);
+    const d = await bia.evaluate(() => ({ seen: Object.values(window.rodada().seen).map(s => s.d[3]), me: window.rodada().game.prog, t: window.rodada().game.t })); log('corrida', JSON.stringify(d)); assert.equal(d.seen.length, 4); assert.ok(d.seen.every(v => v > -40) && Math.max(...d.seen) > 60); assert.match(await bia.textContent('#hud'), /º/); await shot(ana, 'pc'); await shot(bia, 'cel');
+    await ana.evaluate(() => window.sessao().host.close()); await ana.waitForSelector('#podium:not([hidden])', { timeout: 20000 }); await bia.waitForSelector('#podium:not([hidden])'); log('ok pódio', await rows(ana));
+  }
+  for (const c of b.contexts()) for (const p of c.pages()) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rolagem de lado: ' + p.who);
 } finally { console.log('erros:', errors); await b.close(); web.close(); process.exitCode = errors.length ? 1 : process.exitCode; setTimeout(() => process.exit(), 300); }
