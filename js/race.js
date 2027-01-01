@@ -123,11 +123,11 @@ export function race(st, c) {
   // Texto grande do topo: contagem, lugar, última volta e avisos.
   function texts(g, dt) {
     const t = g.t, lap = Math.min(g.laps, Math.max(1, Math.floor(g.prog) + 1)), end = g.limit - t, hunted = !g.done && g.hunted;
-    if (t < START) { const left = Math.max(1, Math.ceil(START - t)), now = START - t <= WINDOW; if (left !== count) { count = left; c.sfx?.tick?.(); } W.lights(4 - left, false); c.hud(String(left), now ? 'Agora!' : left > 1 ? info.name : 'Espere...', now ? '#2fe04f' : '#ffd21f'); c.item?.(t > 1 ? 'largada' : null); return; }
-    W.lights(0, true); if (count) { count = 0; c.sfx?.order?.(); } c.item?.(g.done ? null : g.item);
+    if (t < START) { const left = Math.max(1, Math.ceil(START - t)), now = START - t <= WINDOW; if (left !== count) { count = left; c.sfx.count(left); } W.lights(4 - left, false); c.hud(String(left), now ? 'Agora!' : left > 1 ? info.name : 'Espere...', now ? '#2fe04f' : '#ffd21f'); c.item?.(t > 1 ? 'largada' : null); return; }
+    c.sfx.engine(g.done ? null : Math.min(1, g.p.v / g.max / 1.42)); W.lights(0, true); if (count) { count = 0; c.sfx.start(); } c.item?.(g.done ? null : g.item);
     if (g.place !== place) { if (place && t > START + 1.2) { popAt = st.t; const up = g.place < place, key = (up ? '▲ ' : '▼ ') + g.place + 'º'; if (tagged) tagged.visible = false; if (!tags.has(key)) { const s = label(key, up ? '#4dff7a' : '#ff8a8a', .95); set.add(s); tags.set(key, s); } tagged = tags.get(key); tagged.visible = true; } place = g.place; }
     if (tagged) { const k = st.t - popAt; tagged.visible = k < 1 && k >= 0; tagged.position.set(g.p.x, 2.6 + Math.min(1, k * 2.5) * .7, g.p.z); tagged.material.opacity = Math.min(1, (1 - k) * 3); }
-    if (lastAt < 0 && lap === g.laps && g.laps > 1 && g.prog >= g.laps - 1 && !g.done) { lastAt = t; c.sfx?.order?.(); }
+    if (lastAt < 0 && lap === g.laps && g.laps > 1 && g.prog >= g.laps - 1 && !g.done) { lastAt = t; c.sfx.lastLap(); }
     if (hunted && (beep -= dt) < 0) { beep = .22; c.sfx?.tick?.(); }
     const pop = st.t - popAt < .55, color = place === 1 ? '#ffd21f' : '#ffffff';
     if (g.finish != null) c.hud(`${place}º`, place === 1 ? 'Você venceu!' : 'Você chegou!', color);

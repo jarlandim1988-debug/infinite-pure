@@ -9,7 +9,7 @@ import { TRACKS } from './track.js';
 import { Demo } from './demo.js';
 import { stage, play as onFrame } from './view3d.js';
 import { settings, buzz } from './settings.js';
-import { sfx, voice, music, fx } from './audio.js';
+import { sfx, voice, music, fx, hush } from './audio.js';
 import { me as mine, face } from './me.js';
 import { titleOf, keysBlock } from './texts.js';
 
@@ -37,7 +37,7 @@ export function startRound(round, { id, players, send, practice }) {
   $('stage').classList.add('spin'); ui.show('play'); reel(); drawStrip(); onFrame(frame); music(null);
 }
 export function stopPlay() {
-  play = null; onFrame(null); overlay(''); hud(''); choices(null); item(null); touchPad(null); $('stage').classList.remove('spin'); $('emotesPlay').hidden = true; $('strip').replaceChildren();
+  play = null; hush(); onFrame(null); overlay(''); hud(''); choices(null); item(null); touchPad(null); $('stage').classList.remove('spin'); $('emotesPlay').hidden = true; $('strip').replaceChildren();
 }
 function overlay(cls, ...nodes) { const o = $('overlay'); o.className = cls; o.replaceChildren(...nodes); }
 function flash(text, cls = '') { const b = h('b.flash' + (cls && '.' + cls), text); $('stage').append(b); setTimeout(() => b.remove(), 900); }
@@ -96,15 +96,17 @@ function frame(_, dt) {
   if (game.done && !play.sent) finish(game.result());
 }
 function finish(r, last) {
+  hush();
   const { round } = play; play.sent = true;
-  const ok = last || !r.failed; sfx(ok ? 'good' : 'bad'); if (!ok) buzz(120);
+  const ok = last || !r.failed, out = { equilibra: 'plates', desvia: 'hit', bolas: 'hit', pula: 'crash', voa: 'splash', giragira: 'splash', balao: 'pop' }[round.game]; sfx(ok ? 'good' : out ?? 'bad'); if (!ok) buzz(120);
   const alone = play.ctx.players.filter(p => p.id !== play.id && !p.gone && !play.status[p.id]).length === 0;
   overlay('wait', h('span', last ? 'Você é o último de pé!' : SURVIVAL.has(round.game) && r.failed ? `Você aguentou ${Math.max(0, r.score).toFixed(1).replace('.', ',')} s` + (alone ? '' : '. Torça pelos outros!') : (ok ? 'Boa!' : 'Já era!') + (alone ? '' : ' Esperando os outros...')));
   if (last) { voice('uau'); flash('VENCEU!', 'go'); }
   if (!last) play.send({ type: 'result', n: round.n, ...r }); // por último: pode encerrar a rodada na hora
 }
-const VOICED = new Set(['moeda', 'falsa']);
-function happen(name) { sfx(name); if (['punch', 'ouch', 'crash', 'bomba', 'fall'].includes(name)) buzz(name === 'ouch' ? 60 : 30); }
+// O mesmo acontecimento soa diferente em cada minigame
+const SOUND = { lenhador: { thud: 'chop', falsa: 'hit' }, mira: { moeda: 'splat', falsa: 'whoosh' }, balao: { moeda: 'good', hit: 'pop' }, pescaria: { moeda: 'splash', falsa: 'bad' }, acha: { moeda: 'good', falsa: 'no' }, copos: { moeda: 'good', falsa: 'bad' }, torre: { falsa: 'fall' }, memoria: { falsa: 'bad' }, batatinha: { falsa: 'bad' }, entrega: { tap: 'whoosh', moeda: 'good' }, chaocai: { thud: 'thud' } };
+function happen(name) { name = SOUND[play.round.game]?.[name] ?? name; sfx(name); if (['punch', 'ouch', 'crash', 'bomba', 'fall'].includes(name)) buzz(name === 'ouch' ? 60 : 30); }
 const trackFor = game => ['conta', 'acha', 'bandeiras', 'memoria', 'contas', 'cortrocada', 'letra', 'copos', 'crono', 'torre', 'balao', 'pescaria', 'naoaperta', 'labirinto'].includes(game) ? 'brain' : ['empurra', 'chaocai', 'pegabomba', 'pista', 'batata', 'bolas', 'voa', 'esmaga', 'lenhador', 'danca'].includes(game) ? 'action2' : 'action1';
 
 // ---------- mensagens do anfitrião durante a rodada ----------
@@ -118,7 +120,7 @@ export function hearPlay(m) {
       play.seen[m.id] = { d: m.d, at: now, vx: ok ? (m.d[0] - o.d[0]) / dt : 0, vy: ok ? (m.d[1] - o.d[1]) / dt : 0 }; play.peers[m.id] = m.d; return tally(m.id, m.d);
     }
     case 'act': if (same) game.act?.({ from: m.from, mine: m.id === play.id, k: m.k, d: m.d }); return;
-    case 'hit': if (!same) return; if (m.to === play.color) { game.hit?.(m); play.arena?.hit?.(m); } else if (m.from !== play.color) play.arena?.hit?.(m); return;
+    case 'hit': if (!same) return; if (m.to === play.color) { game.hit?.(m); sfx('ouch'); buzz(60); play.arena?.hit?.(m); } else if (m.from !== play.color) play.arena?.hit?.(m); return;
     case 'bomb': if (same) { game.bomb?.(m); sfx(m.holder === play.id ? 'bomba' : 'tick'); if (m.holder === play.id) buzz(80); } return;
     case 'boom': if (same) { game.explode?.(round.game === 'batata' ? m.holder : m.color); sfx('boom'); buzz(200); if (m.holder === play.id && round.game === 'pegabomba') { play.sent = true; overlay('wait', h('span', 'Explodiu! Torça pelos outros.')); } } return;
     case 'hurry': if (same && 'limit' in game) { game.limit = Math.min(game.limit, game.t + m.secs); if (!game.done) { flash(`${m.secs} s!`); sfx('ready'); } } return;

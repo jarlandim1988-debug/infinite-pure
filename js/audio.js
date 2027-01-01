@@ -44,7 +44,7 @@ const SFX = {
   punch: ['punch', () => { hiss(0.1, 900, 0.28); tone(210, 60, 0.14, 'triangle', 0.25); }], ouch: ['punch', () => { hiss(0.12, 600, 0.3); tone(170, 45, 0.2, 'triangle', 0.3); }], dash: ['dash', () => hiss(0.16, 700, 0.12, 0, 'bandpass', 3000)], jump: ['jump', () => tone(260, 620, 0.16, 'sine', 0.16)], fall: ['fall', () => tone(900, 140, 0.55, 'sine', 0.12)],
   splash: ['splash', () => hiss(0.4, 1800, 0.2, 0, 'lowpass', 300)], crash: ['plates', () => { hiss(0.25, 2400, 0.22); tone(180, 60, 0.2, 'sawtooth', 0.1); }], boom: ['boom', () => { tone(160, 25, 0.8, 'sawtooth', 0.2); hiss(0.7, 900, 0.3, 0, 'lowpass', 80); }], bomba: ['zap', () => run([880, 660, 880], 0.07, 0.08, 'square', 0.08)],
   good: ['correct', () => run([523, 659, 784], 0.08, 0.14, 'square', 0.07)], bad: ['wrong', () => run([330, 247], 0.13, 0.2, 'triangle', 0.14)], win: ['fanfare', () => run([523, 659, 784, 1047, 784, 1047], 0.12, 0.18, 'square', 0.08)], lose: ['trombone', () => run([311, 294, 277, 262], 0.2, 0.24, 'sawtooth', 0.06)],
-  drum: ['drumroll', () => { for (let i = 0; i < 16; i++) hiss(0.05, 1800, 0.05 + i * 0.006, i * 0.05); }], cheer: ['cheer', () => hiss(0.9, 1500, 0.07, 0, 'bandpass', 2200)], aww: ['aww', () => tone(330, 220, 0.4, 'sine', 0.07)], turbo: ['boost', () => tone(180, 900, 0.35, 'sawtooth', 0.07)],
+  drum: ['drumroll', () => { for (let i = 0; i < 16; i++) hiss(0.05, 1800, 0.05 + i * 0.006, i * 0.05); }], cheer: ['cheer', () => hiss(0.9, 1500, 0.07, 0, 'bandpass', 2200)], aww: ['aww', () => tone(330, 220, 0.4, 'sine', 0.07)], turbo: ['boost', () => tone(180, 900, 0.35, 'sawtooth', 0.07)], boost: ['boost', () => tone(180, 900, 0.3, 'sawtooth', 0.06)],
   slip: ['slip', () => tone(1100, 260, 0.4, 'sine', 0.12)], zap: ['zap', () => { hiss(0.2, 4000, 0.2); tone(1800, 90, 0.25, 'sawtooth', 0.08); }], shield: ['shield', () => tone(300, 900, 0.35, 'sine', 0.12)], pop: ['pop', () => { hiss(0.06, 1200, 0.3); tone(500, 120, 0.06, 'square', 0.1); }], chop: ['chop', () => { hiss(0.07, 700, 0.3); tone(160, 70, 0.1, 'triangle', 0.25); }],
   splat: ['splat', () => hiss(0.16, 500, 0.25, 0, 'lowpass', 150)], plates: ['plates', () => { for (let i = 0; i < 6; i++) tone(1400 + i * 230, 900, 0.1, 'triangle', 0.08, i * 0.05); }], reel: ['reel', () => { for (let i = 0; i < 6; i++) tone(900, 800, 0.03, 'square', 0.05, i * 0.04); }], moo: ['moo', () => tone(190, 130, 0.5, 'sawtooth', 0.07)], piano: ['piano', () => run([131, 139, 185, 196], 0.01, 0.5, 'triangle', 0.12)], anvil: ['anvil', () => { tone(1700, 1650, 0.4, 'triangle', 0.12); tone(2530, 2500, 0.3, 'sine', 0.08); }],
   ...Object.fromEntries([392, 523, 659, 784].map((f, i) => ['nota' + i, [null, () => tone(f, f, 0.22, 'triangle', 0.16)]])),
@@ -57,7 +57,12 @@ export function sfx(name, { rate = 1, vol = 1 } = {}) {
 // Som do personagem (a voz de cada bicho)
 export function cry(kind, vol = 0.9) { if (live() && !playClip('c_' + kind, bus.sound, { vol, rate: 0.95 + Math.random() * 0.1 })) sfx('join', { rate: 0.8 + kind * 0.06 }); }
 // O que as arenas recebem: c.sfx.splash() e assim por diante
-export const fx = new Proxy({}, { get: (_, name) => name === 'engine' ? engine : () => sfx(name) });
+const SPECIAL = { engine, fuse: on => fuse(on), count: n => { sfx('tick', { vol: 1.2 }); voice(String(n)); }, start: () => { sfx('go'); voice('ja'); }, lastLap: () => { sfx('ready'); voice('ultimavolta'); } };
+export const fx = new Proxy({}, { get: (_, name) => SPECIAL[name] ?? (() => sfx(name)) });
+// Chiado do pavio enquanto a bomba está por perto
+let wick = null;
+function fuse(on) { if (!on || !live()) { if (wick) { try { wick.s.stop(); } catch {} wick = null; } return; } wick ??= playClip('fuse', bus.sound, { loop: true, vol: 0.7 }); }
+export function hush() { engine(null); fuse(false); }
 // Motor do kart: v de 0 a 1; null desliga
 let motor = null;
 function engine(v) {

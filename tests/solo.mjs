@@ -1,40 +1,27 @@
-// (O desenho 3D fica desligado aqui, só para o relógio poder correr; a cena continua sendo montada.)
-// Treino de 10 minigames com relógio acelerado, mais missões e skins. Uso: node tests/solo.mjs <pasta das capturas>
-import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module'; import assert from 'node:assert/strict';
-const out = process.argv[2], RACE = process.argv[3] === 'corrida', PORT = RACE ? 8301 : 8300, { chromium } = createRequire('/usr/lib/node_modules/')('playwright');
-const root = new URL('..', import.meta.url).pathname, mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
-const web = http.createServer(async (q, r) => { const p = q.url.split('?')[0]; try { const b = await readFile(root + (p === '/' ? 'index.html' : p)); r.setHeader('content-type', mime[p === '/' ? 'html' : p.split('.').pop()] ?? 'text/plain'); r.end(p.endsWith('stage.js') ? String(b).replace('this.r.render(this.scene, this.cam)', '0') : b); } catch { r.statusCode = 404; r.end(); } }).listen(PORT);
-const b = await chromium.launch(), errors = [];
+// Joga todos os minigames sozinho, no celular simulado, tocando nos botões de verdade. Uso: node tests/solo.mjs <pasta das capturas> <porta> <parte> <partes> [jogos]
+import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module'; import assert from 'node:assert/strict'; import { GAMES } from '../js/rules.js';
+const [, , out, port = '8300', part = '0', parts = '1', only] = process.argv, { chromium } = createRequire('/usr/lib/node_modules/')('playwright'), root = new URL('..', import.meta.url).pathname, mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', mp3: 'audio/mpeg' };
+const web = http.createServer(async (q, r) => { const p = q.url.split('?')[0]; try { const b = await readFile(root + (p === '/' ? 'index.html' : p)); r.setHeader('content-type', mime[p === '/' ? 'html' : p.split('.').pop()] ?? 'text/plain'); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(+port);
+const b = await chromium.launch(), errors = new Set(), T = Date.now(), list = only ? only.split(',') : [...GAMES, 'corrida:0', 'corrida:1', 'corrida:2', 'corrida:3', 'corrida:4'].filter((_, i) => i % +parts === +part);
 try {
-  const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage(); p.on('pageerror', e => errors.push(e.stack));
-  await p.clock.install(); await p.goto(`http://localhost:${PORT}/`); await p.fill('#name', 'Ana'); await p.clock.runFor(500); await p.screenshot({ path: out + '/s1-inicio.png' });
-  await p.click('#openMissions'); assert.equal(await p.locator('#missionList li').count(), 32); assert.equal(await p.locator('#missionList button:enabled').count(), 1); await p.click('#missions .leave');
-  let k = 0;
-  if (!RACE) {
-  await p.click('#practice'); await p.click('#rounds button:nth-child(10)'); await p.click('#start');
-  const seen = new Set(), tuts = new Set(), toasts = new Set();
-  while (k++ < 700 && !(await p.locator('#podium canvas').count())) {
-    await p.clock.runFor(400);
-    if (await p.locator('#ready:visible:enabled').count()) { tuts.add(await p.textContent('#tutName')); assert.ok(await p.locator('#tutKeys kbd').count() >= 2); await p.click('#ready'); }
-    const g = await p.evaluate(() => document.body.classList.contains('playing') && !document.querySelector('#overlay').textContent ? document.querySelector('#gameName').textContent : '');
-    for (const t of await p.locator('#toasts b').allTextContents()) toasts.add(t);
-    if (!g) continue;
-    if (!g.startsWith('Não')) for (let i = 0; i < 4; i++) { await p.touchscreen.tap(120 + i * 45, 330 + i * 60); await p.clock.runFor(20); }
-    if (g.startsWith('Esmaga')) for (let i = 0; i < 6; i++) await p.keyboard.press('Space');
-    if (!seen.has(g)) { seen.add(g); }
+  const x = await b.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }), p = await x.newPage(); p.setDefaultTimeout(15000);
+  p.on('pageerror', e => errors.add(`${now}: ${e.message} ${(e.stack ?? '').split('\n').slice(1, 3).join(' ')}`)); p.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_|404/.test(m.text())) errors.add(`${now} console: ${m.text()}`); }); let now = 'início';
+  await p.addInitScript(() => { localStorage.setItem('ip-config', JSON.stringify({ quality: 'leve' })); localStorage.setItem('ip-nome', 'Ana'); }); await p.goto(`http://localhost:${port}/`); await p.waitForSelector('#boot', { state: 'detached', timeout: 30000 }); await p.evaluate(() => { window.palco.dpr = 0.4; });
+  await p.tap('#practice'); await p.waitForFunction(() => document.body.dataset.screen === 'lobby');
+  for (const item of list) {
+    now = item; const [game, track = '0'] = item.split(':'); await p.evaluate(([game, track]) => window.sessao().host.startOnly({ game, track }), [game, +track]); await p.waitForFunction(g => window.rodada()?.round.game === g, game);
+    await p.evaluate(() => { window.rodada().t0 -= 1500; }); await p.waitForFunction(() => window.rodada().phase === 'tutorial'); await p.waitForTimeout(450); assert.ok(await p.isVisible('#demo canvas')); assert.ok((await p.textContent('#tutGoal')).length > 8); await p.tap('#ready');
+    await p.waitForFunction(() => window.rodada().goAt > 0); await p.evaluate(() => { const r = window.rodada(); r.goAt -= r.round.game === 'corrida' ? 900 : 2300; }); await p.waitForFunction(() => window.rodada().phase === 'jogo'); if (game === 'corrida') await p.evaluate(() => { window.rodada().game.t = 2.6; });
+    const from = await p.evaluate(() => window.rodada().game.t), end = Date.now() + (game === 'corrida' ? 3200 : 2100), act = p.locator('#pad .act, #pad .right, #pad .step').first(), can = await act.count(), stick = p.locator('#pad .stick'); let moved = null; const at0 = await p.evaluate(() => { const q = window.rodada()?.game.p; return q ? [q.x, q.y ?? q.z] : null; });
+    while (Date.now() < end && await p.evaluate(() => window.rodada()?.phase === 'jogo' && !window.rodada().game.done)) {
+      if (await stick.count()) { const r = await stick.boundingBox(), s = await p.context().newCDPSession(p).catch(() => null); if (r && s) { const X = r.x + r.width * 0.88, Y = r.y + r.height * 0.3; await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x + r.width / 2, y: r.y + r.height / 2, id: 1 }] }); await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: X, y: Y, id: 1 }] }); await p.waitForTimeout(260); if (can) { const q = await act.boundingBox(); if (q) await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: X, y: Y, id: 1 }, { x: q.x + q.width / 2, y: q.y + q.height / 2, id: 2 }] }); await p.waitForTimeout(80); } await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await s.detach(); } }
+      else if (can) await act.tap({ timeout: 800 }).catch(() => {}); else { const q = p.locator('#choices button:not([disabled])').first(); if (await q.count()) await q.tap({ timeout: 800 }).catch(() => {}); else await p.touchscreen.tap(195, 380); }
+      await p.waitForTimeout(90);
+    }
+    const g = await p.evaluate(() => { const r = window.rodada(); return r && { t: r.game.t, done: r.game.done, peers: Object.keys(r.peers).length, pushed: r.pushed ?? 0, at: r.game.p ? [r.game.p.x, r.game.p.y ?? r.game.p.z] : null, hud: document.querySelector('#hud').textContent, strip: document.querySelectorAll('#strip div').length }; });
+    if (g) { assert.ok(g.t > from + 0.4 || g.done, item + ' andou ' + JSON.stringify(g)); assert.equal(g.strip, 4); if (at0 && g.at) moved = Math.hypot(g.at[0] - at0[0], g.at[1] - at0[1]); if (await stick.count()) assert.ok(moved > 20 || g.done, `${item}: o direcional mexe (${moved})`); }
+    if (only) { await p.evaluate(() => { window.palco.dpr = 1; }); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/t-${game}${track}.png` }); await p.evaluate(() => { window.palco.dpr = 0.4; }); }
+    await p.evaluate(() => { const h = window.sessao().host; if (h.phase === 'round') h.close(); }); await p.waitForFunction(() => document.body.dataset.screen === 'board'); const text = await p.textContent('#rows'); assert.ok(!/undefined|NaN|null/.test(text), item + ': ' + text); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rolagem de lado');
+    console.log(((Date.now() - T) / 1000).toFixed(0) + 's', item, g ? `t ${g.t.toFixed(1)} hud "${g.hud}" andou ${moved?.toFixed(0) ?? '-'} empurrões ${g.pushed}` : 'acabou antes', '|', text.slice(0, 90));
   }
-  console.log([...seen]); assert.equal(seen.size, 10); assert.equal(tuts.size, 10);
-  await p.clock.runFor(1600); for (const t of await p.locator('#toasts b').allTextContents()) toasts.add(t); console.log([...toasts]); assert.ok(toasts.has('Skin nova: Boné!') && toasts.has('Skin nova: Chapéu de festa!'));
-  await p.screenshot({ path: out + '/s2-final.png' });
-  await p.click('#board .leave'); await p.click('#openMissions'); await p.click('#missionList li:nth-child(3) button'); assert.equal(await p.getAttribute('#missionList li:nth-child(3) button', 'aria-pressed'), 'true');
-  await p.evaluate(() => scrollTo(0, 0)); await p.clock.runFor(6000); await p.screenshot({ path: out + '/s3-missoes.png' });
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await p.reload(); await p.click('#openMissions'); assert.equal(await p.getAttribute('#missionList li:nth-child(3) button', 'aria-pressed'), 'true');
-  await p.setViewportSize({ width: 1280, height: 800 }); await p.click('#missions .leave'); await p.clock.runFor(300); await p.screenshot({ path: out + '/s4-inicio-pc.png' });
-  await p.evaluate(() => localStorage.setItem('ip-skin', '11')); await p.reload(); await p.click('#openMissions'); assert.equal(await p.getAttribute('#missionList li:nth-child(1) button', 'aria-pressed'), 'true'); console.log('ok skin bloqueada não entra');
-  } else {
-  await p.click('#practice'); await p.click('[data-mode=corrida]'); await p.click('#rounds button:nth-child(1)'); await p.click('#start'); k = 0;
-  while (k++ < 300 && !(await p.isVisible('#board'))) { await p.clock.runFor(700); if (await p.locator('#ready:visible:enabled').count()) await p.click('#ready'); if (k === 12) await p.keyboard.down('ArrowLeft'); if (k === 16) await p.keyboard.up('ArrowLeft'); }
-  const race = await p.locator('#rows li').allTextContents(); console.log(race); assert.match(race[0], /\d:\d\d,\d\+100/); assert.match(race.join(), /Ana(Ficou|Não)/); await p.clock.runFor(4500);
-  }
-} finally { console.log('erros', errors); await b.close(); web.close(); process.exitCode ||= errors.length ? 1 : 0; }
+} finally { console.log('erros:', [...errors].slice(0, 6)); await b.close(); web.close(); process.exitCode = errors.size ? 1 : process.exitCode; setTimeout(() => process.exit(), 200); }

@@ -122,7 +122,7 @@ const ARENAS = {
         const k = (g.t - d.t) / d.fall, h = d.kind === 'bigorna' ? .5 : .75;
         if (k < 1) { o.m.position.set(X(d.x), h + 13 * (1 - k * k), Z(d.y)); o.m.rotation.set(Math.sin(d.turn) * (1 - k), d.turn, Math.cos(d.turn) * (1 - k)); o.s.scale.setScalar(.25 + .75 * k); }
         else {
-          if (!o.hit) { o.hit = true; st.set.remove(o.s, o.e); st.shake = Math.max(st.shake, .25); st.burst(X(d.x), .2, Z(d.y), ['#fff3c4', '#cfe8a0', '#ffffff'], 9, 3); c.sfx.thud(); }
+          if (!o.hit) { o.hit = true; st.set.remove(o.s, o.e); st.shake = Math.max(st.shake, .25); st.burst(X(d.x), .2, Z(d.y), ['#fff3c4', '#cfe8a0', '#ffffff'], 9, 3); c.sfx[{ vaca: 'moo', piano: 'piano', bigorna: 'anvil' }[d.kind] ?? 'thud'](); }
           const e = (g.t - d.land) / .55; o.m.position.y = h + Math.sin(Math.min(1, e * 2) * Math.PI) * .35; o.m.rotation.x = 0; o.m.rotation.z = 0; o.m.scale.setScalar(d.r / 88 * (e > .6 ? Math.max(.01, 1 - (e - .6) / .4) : 1));
         }
       }
