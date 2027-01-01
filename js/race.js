@@ -140,10 +140,10 @@ export function race(st, c) {
 
   // Câmera: atrás do kart, abre o ângulo com a velocidade; na chegada, dá a volta nele.
   function view(g, dt) {
-    const p = g.p, tall = st.canvas.clientHeight > st.canvas.clientWidth, won = g.finish != null, pace = lim(p.v / g.max, 0, 1.5), rush = lim((pace - 1) * 2.6, 0, 1), aim = won ? p.h + (calm ? 2.6 : Math.PI * .8 + st.t * .5) : p.h;
+    const p = g.p, tall = st.canvas.clientHeight > st.canvas.clientWidth, won = g.finish != null, pace = lim(p.v / g.max, 0, 1.5), rush = lim((pace - 1) * 2.6, 0, 1), aim = won ? p.h + (calm ? 2.6 : Math.PI * .8 + st.t * .5) : p.h, intro = calm || g.t > 1.2 || st.t > 1.7 ? 0 : (1 - st.t / 1.7) ** 2; // na apresentação, a câmera começa de frente e dá a volta
     cam ??= { h: p.h, far: 0, fov: 0, y: 0, k: 0 }; cam.h += angle(aim - cam.h) * ease(won ? 2 : g.drift ? 3.4 : 5.2, dt);
     const far = (tall ? 9.3 : 6.5) + (won ? -1.6 : pace * .6 + rush * 1.5), fov = (tall ? 58 : 52) + (won ? -8 : (pace - .8) * 7 + (calm ? 0 : rush * 11)), up = tall ? 5.3 : 4; cam.far += (far - cam.far) * (cam.far ? ease(5, dt) : 1); cam.fov += (fov - cam.fov) * (cam.fov ? ease(5, dt) : 1);
-    from.set(p.x - Math.sin(cam.h) * cam.far, won ? 2.9 : up, p.z - Math.cos(cam.h) * cam.far); if (won) at.set(p.x, 1.1, p.z); else at.set(p.x + Math.sin(cam.h) * 5, .9, p.z + Math.cos(cam.h) * 5);
+    const q = cam.h + intro * 2.9, d = cam.far + Math.sin(intro * Math.PI) * 2; from.set(p.x - Math.sin(q) * d, won ? 2.9 : up - intro * 1.4, p.z - Math.cos(q) * d); if (intro) at.set(p.x + Math.sin(q) * 5 * (1 - intro), .9 + intro * .5, p.z + Math.cos(q) * 5 * (1 - intro)); else if (won) at.set(p.x, 1.1, p.z); else at.set(p.x + Math.sin(cam.h) * 5, .9, p.z + Math.cos(cam.h) * 5);
     if (g.knock && !calm) { const k = g.knock * .16; from.x += Math.sin(st.t * 71) * k; from.y += Math.cos(st.t * 83) * k; }
     chase[2] = Math.round(cam.fov * 20) / 20; st.chase = chase;
     // riscos de vento no turbo

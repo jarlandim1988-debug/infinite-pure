@@ -99,37 +99,47 @@ export async function openRoom(on, fixed) {
 }
 
 // Convidado. on: {message(m), lost(why)}; patience() = segundos de silêncio que ele aguenta.
-// Se a sala trocou de dono, tenta os endereços seguintes.
 export async function joinRoom(code, hello, on, { from = 0, to = MAX_GEN, patience = () => 45 } = {}) {
   const peer = await newPeer();
-  for (let gen = from; ; gen++) {
-    try { return await attach(peer, roomId(code, gen), gen, hello, on, patience); }
-    catch (e) { if (e !== 'notfound' || gen >= to) { peer.destroy(); throw e; } }
-  }
+  try { const door = await knock(peer, code, Array.from({ length: to - from + 1 }, (_, i) => from + i)); return await attach(peer, door, hello, on, patience); }
+  catch (e) { peer.destroy(); throw e; }
 }
-function attach(peer, address, gen, hello, on, patience) {
-  const conn = peer.connect(address, { reliable: true, serialization: 'json' });
+// Se a sala trocou de dono, o endereço mudou. Bate em todas as portas de uma vez, porque o servidor leva uns 5 s para dizer que uma não existe, e fica com a mais nova que abrir.
+function knock(peer, code, gens) {
+  return new Promise((ok, no) => {
+    const doors = gens.map(gen => ({ gen, id: roomId(code, gen), conn: peer.connect(roomId(code, gen), { reliable: true, serialization: 'json' }) })), left = new Set(doors); let best = null, grace, worst = 'notfound', over = false;
+    const end = (fn, v) => { if (over) return; over = true; clearTimeout(t); clearTimeout(grace); peer.off('error', bad); for (const d of doors) if (d !== v) d.conn.close(); fn(v); };
+    const check = () => { if (best && ![...left].some(d => d.gen > best.gen)) end(ok, best); else if (!left.size && !best) end(no, worst); };
+    const drop = (d, why) => { if (over || !left.delete(d)) return; if (why !== 'notfound') worst = why; check(); };
+    const bad = e => { const why = reason(e.type), d = doors.find(d => String(e.message).endsWith(d.id)); if (d) drop(d, why); else if (why !== 'notfound') end(no, why); };
+    const t = setTimeout(() => best ? end(ok, best) : end(no, 'blocked'), 12000); peer.on('error', bad);
+    for (const d of doors) {
+      d.conn.on('open', () => { if (over) return; left.delete(d); if (!best || d.gen > best.gen) best = d; clearTimeout(grace); grace = setTimeout(() => end(ok, best), 450); check(); });
+      d.conn.on('error', () => drop(d, 'blocked')); d.conn.on('close', () => { if (best === d) best = null; drop(d, 'blocked'); });
+    }
+  });
+}
+function attach(peer, { conn, gen }, hello, on, patience) {
   let over = false, joined = false, seen = Date.now(), last = Date.now(), beat;
   const end = () => { if (over) return; over = true; clearInterval(beat); setTimeout(() => peer.destroy(), 250); };
   const lost = why => { if (!over && joined) { end(); on.lost(why); } };
   return new Promise((ok, no) => {
-    const fail = why => { clearTimeout(t); peer.off('error', bad); if (joined) return; over = true; conn.close(); no(why); };
-    const bad = e => fail(reason(e.type)), t = setTimeout(() => fail('blocked'), 12000);
-    peer.on('error', bad);
+    const fail = why => { clearTimeout(t); if (joined || over) return; over = true; conn.close(); no(why); }, t = setTimeout(() => fail('blocked'), 9000);
+    peer.on('error', () => {}); // depois de ligado, o servidor das salas não faz mais falta
     conn.on('error', () => joined ? lost('lost') : fail('blocked'));
     conn.on('close', () => joined ? lost('lost') : fail('blocked'));
-    conn.on('open', () => conn.send({ type: 'hello', ...hello }));
     conn.on('data', m => {
       if (over) return; seen = Date.now();
       if (m?.type === 'refused') { if (joined) { end(); return on.lost(m.reason); } return fail(m.reason); }
       if (m?.type === 'ping') return conn.open && conn.send({ type: 'pong' });
       if (!joined) {
-        joined = true; clearTimeout(t); peer.off('error', bad); peer.on('error', () => {});
+        joined = true; clearTimeout(t);
         beat = setInterval(() => { const now = Date.now(); if (now - last > 5000) seen = now; last = now; if (now - seen > patience() * 1000) lost('lost'); }, 1000);
         ok({ id: conn.connectionId, gen, send: m => { if (conn.open && !over) conn.send(m); }, close: end });
       }
       if (m?.type === 'bye') { end(); return on.lost('bye'); }
       on.message(m);
     });
+    if (conn.open) conn.send({ type: 'hello', ...hello }); else fail('blocked');
   });
 }

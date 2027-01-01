@@ -82,6 +82,6 @@ const MAKE = [
 const built = new Map();
 // Modelo pronto, pintado com a cor do jogador. A geometria fica guardada para as próximas corridas.
 export function kartModel(id, color = '#ffffff') {
-  id = MAKE[id] ? id : 0; const key = id + String(color); if (!built.has(key)) { const p = new Lite(); MAKE[id](p, color); built.set(key, p.build()); }
+  id = Number.isInteger(id) && MAKE[id] ? id : 0; const key = id + String(color); if (!built.has(key)) { const p = new Lite(); MAKE[id](p, color); built.set(key, p.build()); }
   return meshOf(built.get(key));
 }

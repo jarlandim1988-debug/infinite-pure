@@ -11,6 +11,7 @@ Jogo de festa online em 3D: vinte e nove minigames aleatórios e um modo de corr
 - **Testar botões do celular:** `node tests/touch.mjs <pasta das capturas> [porta] [jogos] [tamanho %] [largura] [altura]`.
 - **Testar configurações:** `node tests/settings-ui.mjs <pasta das capturas>`.
 - **Ver personagens e arenas:** abra `tests/sheet.html` e `tests/arenas.html` no servidor local.
+- **Ver a corrida:** `tests/pista.html?pista=0&anda=1` (pistas de 0 a 4, com robôs ao vivo) e `tests/karts.html`.
 - Ao mudar `js/`, `css/` ou `vendor/`, aumente o `?v=` no `index.html`.
 
 `vendor/` tem PeerJS 1.5.5, three.js 0.187 e bandeiras do flag-icons (licença MIT, ao lado de cada um).

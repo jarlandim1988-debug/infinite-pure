@@ -67,6 +67,15 @@ test('batida: dois karts encostados se afastam um pouco, cada um mexendo só no 
   const g = solo(); put(g, 10, 0, 15); const x = g.p.x; g.rivals = [{ color: 3, x: g.p.x + 1, z: g.p.z, h: 0, prog: .03, state: 0 }]; go(g, .3); assert.equal(g.rivals[0].x, x + 1);
   const h = solo(); put(h, 10, 0, 15); go(h, .3); assert.ok(g.p.x < h.p.x - .15, 'empurrado para longe do outro'); assert.ok(Math.abs(h.side) < .2, 'sozinho anda reto');
 });
+test('rede irregular: o rival aparece andando liso, sem voltar para trás', () => {
+  const r = rng(4), a = solo({ slot: 1, color: 1 }), b = solo(), line = []; put(a, 2, 0, 18); put(b, 2, 3, 0); let at = 0, was = null, back = 0, n = 0; const pace = [];
+  for (let t = 0; t < 8; t += dt) {
+    const c = a.T.list[(a.i + 11) % a.T.n], e = Math.atan2(c.x - a.p.x, c.z - a.p.z) - a.p.h; a.update(dt, { ...idle, dx: Math.max(-1, Math.min(1, -Math.atan2(Math.sin(e), Math.cos(e)) * 3)) });
+    if (t >= at) { at = t + .095; const d = a.snap(); line.push([t + .08 + r() * .1, { color: 1, x: d[0] / 100, z: d[1] / 100, h: d[2] / 100, prog: d[3] / 1000, state: d[4] }]); } while (line.length && line[0][0] <= t) b.rivals = [line.shift()[1]];
+    b.update(dt, { ...idle, dy: 1 }); const m = b.seen.get(1); if (m && was && t > 1) { const go = (m.x - was[0]) * Math.sin(m.h) + (m.z - was[1]) * Math.cos(m.h); back += go < -.01; pace.push(go / dt); n++; } was = m && [m.x, m.z];
+  }
+  pace.sort((x, y) => x - y); assert.ok(n > 300); assert.equal(back, 0); assert.ok(pace[Math.floor(n * .02)] > 7 && pace[Math.floor(n * .98)] < 38, `${pace[Math.floor(n * .02)]} ${pace[Math.floor(n * .98)]}`);
+});
 test('robôs: terminam as cinco pistas entre 40 e 100 segundos, devagar e rápido', () => {
   for (let track = 0; track < TRACKS.length; track++) for (const speed of [1, 1.3]) {
     const times = []; for (let seed = 0; seed < 10; seed++) { const r = simulate({ game: 'corrida', track, seed, speed, mods: [], slot: seed % 8 }, rng(seed)); assert.ok(!r.result.failed && r.result.score > 800, JSON.stringify(r.result)); times.push(Math.round(1000 - r.result.score)); for (const f of r.frames) assert.ok((f.d ?? f.act).every(Number.isFinite)); }
