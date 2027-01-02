@@ -3,7 +3,7 @@
 import { Stage } from '../js/stage.js'; import { openArena, INFO, flagImage, ROULETTE } from '../js/arenas.js'; import { createGame, rivals } from '../js/games.js'; import { simulate, autopilot } from '../js/bots.js'; import { rng, LIVE } from '../js/rules.js';
 await document.fonts.load('40px "Lilita One"');
 const q = new URLSearchParams(location.search), n = +(q.get('n') ?? 4), tall = q.get('alto'), st = new Stage(), seed = +(q.get('semente') ?? 11); st.dpr = 1;
-const AT = { desvia: 7, batata: 3, naoaperta: 1.5, pega: 4, esmaga: 3, pula: 3.2, equilibra: 3, conta: 2.5, acha: 1.5, mira: 1.6, bandeiras: 3, corrida: 9, corcerta: 2, batatinha: 3, memoria: 1.1, contas: 2, bolas: 4, entrega: 3, labirinto: 5, voa: 5, torre: 6, giragira: 3, balao: 1.2, pescaria: 5, lenhador: 3, cortrocada: 1, letra: 1, copos: 2, danca: 3.2, crono: 1.5, empurra: 7, chaocai: 6, pegabomba: 4, pista: 3 };
+const AT = { desvia: 7, batata: 3, naoaperta: 1.5, pega: 4, esmaga: 3, pula: 3.2, equilibra: 3, conta: 2.5, acha: 1.5, mira: 1.6, bandeiras: 3, corrida: 9, corcerta: 2, batatinha: 3, memoria: 1.1, contas: 2, bolas: 4, entrega: 3, labirinto: 5, voa: 5, torre: 6, giragira: 3, balao: 1.2, pescaria: 5, lenhador: 3, cortrocada: 1, letra: 1, copos: 2, danca: 3.2, crono: 1.5, empurra: 7, chaocai: 6, pegabomba: 4, pista: 3, morro: 6, pinta: 8, coroa: 6 };
 const list = (q.get('so') ?? [...ROULETTE, 'corrida'].join()).split(',').map(s => s.split(':'));
 const box = document.createElement('div'), W = 360, H = tall ? 560 : 330; box.style = `position:fixed;left:-9999px;width:${W}px;height:${H}px`; document.body.append(box); st.mount(box);
 for (const [game, when] of list) {

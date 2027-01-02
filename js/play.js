@@ -109,7 +109,7 @@ const cryOf = (color, vol = 0.45) => { const p = play.ctx.players.find(p => p.co
 // O mesmo acontecimento soa diferente em cada minigame
 const SOUND = { lenhador: { thud: 'chop', falsa: 'hit' }, mira: { moeda: 'splat', falsa: 'whoosh' }, balao: { moeda: 'good', hit: 'pop' }, pescaria: { moeda: 'splash', falsa: 'bad' }, acha: { moeda: 'good', falsa: 'no' }, copos: { moeda: 'good', falsa: 'bad' }, torre: { falsa: 'fall' }, memoria: { falsa: 'bad' }, batatinha: { falsa: 'bad' }, entrega: { tap: 'whoosh', moeda: 'good' }, chaocai: { thud: 'thud' } };
 function happen(name) { name = SOUND[play.round.game]?.[name] ?? name; sfx(name); if (['punch', 'ouch', 'crash', 'bomba', 'fall'].includes(name)) buzz(name === 'ouch' ? 60 : 30); }
-const trackFor = game => ['conta', 'acha', 'bandeiras', 'memoria', 'contas', 'cortrocada', 'letra', 'copos', 'crono', 'torre', 'balao', 'pescaria', 'naoaperta', 'labirinto'].includes(game) ? 'brain' : ['empurra', 'chaocai', 'pegabomba', 'pista', 'batata', 'bolas', 'voa', 'esmaga', 'lenhador', 'danca'].includes(game) ? 'action2' : 'action1';
+const trackFor = game => ['conta', 'acha', 'bandeiras', 'memoria', 'contas', 'cortrocada', 'letra', 'copos', 'crono', 'torre', 'balao', 'pescaria', 'naoaperta', 'labirinto'].includes(game) ? 'brain' : ['empurra', 'chaocai', 'pegabomba', 'pista', 'morro', 'coroa', 'batata', 'bolas', 'voa', 'esmaga', 'lenhador', 'danca'].includes(game) ? 'action2' : 'action1';
 
 // ---------- mensagens do anfitrião durante a rodada ----------
 export function hearPlay(m) {
@@ -183,7 +183,7 @@ function item(kind) { if (kind === itemKey) return; itemKey = kind; const b = $(
 
 // Pontos ao vivo de cada um, embaixo da arena
 function tally(id, d) {
-  const i = { pega: 4, esmaga: 0, acha: 0, mira: 1, bandeiras: 0, contas: 0, memoria: 0 }[play.round.game] ?? MORE[play.round.game]?.tally; if (i == null) return;
+  const i = { pega: 4, morro: 4, pinta: 4, coroa: 4, esmaga: 0, acha: 0, mira: 1, bandeiras: 0, contas: 0, memoria: 0 }[play.round.game] ?? MORE[play.round.game]?.tally; if (i == null) return;
   const e = [...$('strip').children].find(x => x.dataset.id === String(id)); if (e && d[i] != null) e.querySelector('strong').textContent = d[i];
 }
 function drawStrip() {

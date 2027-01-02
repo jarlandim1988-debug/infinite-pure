@@ -158,6 +158,29 @@ Object.assign(PILOTS, {
     return { dx: near(x, p.x, 50), dy: -go, presses: jump };
   },
 });
+Object.assign(PILOTS, {
+  morro(g, r, m) {
+    const p = g.p, z = g.zone(g.t + 0.3), o = closest(g); if (g.t > (m.think ?? 0)) { m.think = g.t + (0.25 + r() * 0.4) * (m.slow ?? 1); const a = r() * 6.283, l = r() * z.r * 0.55; m.dx = Math.cos(a) * l; m.dy = Math.sin(a) * l; }
+    if (o && gap(o, p) < 155 && !p.wait && g.t > (m.next ?? 1) && gap(o, z) < z.r + 60) { m.next = g.t + 0.5 + r() * 1.1; if (r() < 0.6) return { x: o.x, y: o.y, presses: 1 }; }
+    return { x: z.x + (m.dx ?? 0), y: z.y + (m.dy ?? 0) };
+  },
+  pinta(g, r, m) {
+    const p = g.p; if (m.to && g.t < m.next && gap(m.to, p) > 26) return m.to; m.next = g.t + (0.5 + r() * 0.4) * (m.slow ?? 1); let best = -1e9;
+    g.owner.forEach((c, i) => { if (c === g.color) return; const q = g.mid(i), d = gap(q, p); if (d > 420) return; const v = -d * 0.02 + (c != null ? 1.2 : 0) + r() * 2.4; if (v > best) { best = v; m.to = q; } });
+    for (const b of g.buckets) if (g.on(b) && gap(g.mid(b.i), p) < 430 && r() < 0.7) m.to = g.mid(b.i);
+    const o = closest(g); return { ...m.to, presses: o && gap(o, p) < 140 && !p.wait && r() < 0.25 ? 1 : 0 };
+  },
+  coroa(g, r, m) {
+    const p = g.p, inside = q => ({ x: clampTo(q.x, 60, 940), y: clampTo(q.y, 60, 700) });
+    if (g.mine) {
+      if (g.t > (m.next ?? 0)) { m.next = g.t + (0.16 + r() * 0.2) * (m.slow ?? 1); let best = -1e9; for (let i = 0; i < 12; i++) { const a = r() * 6.283, q = inside({ x: p.x + Math.cos(a) * 230, y: p.y + Math.sin(a) * 230 }); const v = Math.min(...g.rivals.filter(o => o.state < 3).map(o => gap(o, q)), 480) - Math.hypot(q.x - 500, q.y - 380) * 0.3 + r() * 70; if (v > best) { best = v; m.to = q; } } }
+      return { ...m.to };
+    }
+    const k = g.rivals.find(o => o.color === g.holder), to = k ?? g.spot; m.lag ??= 0.4 + r() * 0.6; const x = to.x + (k ? (k.x - (m.ox ?? k.x)) * 5 * m.lag : 0), y = to.y + (k ? (k.y - (m.oy ?? k.y)) * 5 * m.lag : 0); m.ox = k?.x; m.oy = k?.y;
+    const near = k && gap(k, p) < 165 && !p.wait && g.t > (m.jab ?? 0); if (near) m.jab = g.t + (0.35 + r() * 0.7) * (m.slow ?? 1); return { x: near ? k.x : x, y: near ? k.y : y, presses: near && r() < 0.75 ? 1 : 0 };
+  },
+});
+const clampTo = (v, a, b) => Math.max(a, Math.min(b, v));
 // Nos jogos de andar, o robô às vezes resolve empurrar quem está perto.
 function shove(g, r, m) {
   const o = closest(g); if (!o || g.p.wait || g.t < (m.shove ?? 1.5)) return null;

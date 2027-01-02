@@ -4,14 +4,15 @@ import { Part, G, meshOf } from './heroes.js';
 import { prop, island } from './props.js';
 import { label, isCalm } from './stage.js';
 import { stands } from './crowd.js';
-import { FLOOR, PILLARS, LANE } from './brawl.js';
+import { FLOOR, PILLARS, LANE, GRID } from './brawl.js';
+import { COLORS } from './heroes.js';
 
 const H = Math.PI / 2, { box, cyl, ring, cone } = G;
 const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; };
 const keep = {}; // geometrias e materiais que valem para todas as partidas
 const once = (k, make) => keep[k] ??= make();
 
-export function installBrawl({ sky, movers, closer, ease, own, disc, X, Z, PUSH }) {
+export function installBrawl({ sky, field, movers, closer, ease, own, disc, X, Z, PUSH }) {
   const clockText = t => `Aguentou ${t.toFixed(1).replace('.', ',')} s`;
   // água com ondinhas, embaixo das ilhas
   const water = (st, y, color = '#2aa9ee', r = 60) => { const m = own(new T.Mesh(new T.CircleGeometry(r, 48), new T.MeshStandardMaterial({ color, roughness: .18, metalness: .05 }))); m.rotation.x = -H; m.position.y = y; m.receiveShadow = true; st.set.add(m); return m; };
@@ -114,6 +115,39 @@ export function installBrawl({ sky, movers, closer, ease, own, disc, X, Z, PUSH 
           c.hud(g.finish != null ? 'CHEGOU!' : g.drop ? 'OPA!' : c.players.length > 1 ? `${place}º` : '', g.finish != null ? '' : end < 13 ? `Acaba em ${Math.max(0, Math.ceil(end))} s` : `${Math.round(g.prog * 100)}% da pista`, g.finish != null ? '#2fe04f' : g.drop ? '#8fe0ff' : place === 1 ? '#ffd21f' : '#ffffff');
         } };
       } },
+    morro: { name: 'Rei do morro!', hint: 'Fique dentro do círculo dourado', bg: '#8a5cff', sky: '#dccfff', goal: 'Fique dentro do círculo dourado para ganhar pontos.', tip: 'Sozinho lá dentro, você ganha o dobro: empurre todo mundo para fora! O círculo muda de lugar e vai encolhendo.', keys: PUSH, touch: ['anda', 'EMPURRAR'], tally: 4, ok: s => `${s} pontos`, bad: s => `Só ${s} pontos`,
+      arena(st, c) {
+        const f = field(st, c, ['#a98bff', '#9a78ff']), glow = disc(1, '#ffd21f', .55), edge = own(new T.Mesh(new T.RingGeometry(.93, 1.03, 56), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }))), beam = own(new T.Mesh(new T.CylinderGeometry(1, 1, 2.4, 40, 1, true), new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: .2, side: T.DoubleSide, depthWrite: false, toneMapped: false }))), crown = meshOf(crownGeo());
+        edge.rotation.x = -H; glow.position.y = .03; edge.position.y = .04; beam.position.y = 1.2; st.set.add(glow, edge, beam, crown); let was = 0;
+        return { hit: f.hit, point: f.point, update(g, dt) {
+          f.walk(g, dt, false); const z = g.zone(g.t), x = X(z.x), q = Z(z.y), r = z.r / 100, soon = z.next - g.t < 1.1 && z.next - g.t > 0; for (const o of [glow, edge, beam]) { o.position.x = x; o.position.z = q; } glow.scale.setScalar(r); edge.scale.setScalar(r); beam.scale.set(r, 1, r);
+          glow.material.color.set(g.own === 2 ? '#2fe04f' : soon && !isCalm() && Math.sin(st.t * 20) > 0 ? '#ffffff' : '#ffd21f'); beam.material.opacity = .16 + Math.sin(st.t * 4) * .05; crown.position.set(x, 2.5 + Math.sin(st.t * 3) * .12, q); crown.rotation.y = st.t * 1.6; crown.scale.setScalar(.8);
+          const n = Math.floor(g.pts / 10); if (n > was) { was = n; st.burst(X(g.p.x), 1.4, Z(g.p.y), ['#ffd21f', '#fff6c0'], 8, 3); }
+          c.hud(String(Math.floor(g.pts)), g.own === 2 ? 'Sozinho: vale o dobro!' : g.own ? 'Tem gente com você!' : soon ? 'O círculo vai mudar!' : 'Corra para o círculo', g.own === 2 ? '#2fe04f' : g.own ? '#ffd21f' : '#ffffff');
+        } };
+      } },
+    pinta: { name: 'Pinta tudo!', hint: 'Ande e deixe o chão da sua cor', bg: '#ff8f3d', sky: '#ffe2c2', goal: 'Deixe mais placas da sua cor do que os outros.', tip: 'Você pinta por onde anda, até em cima da cor dos outros. Pegue o balde de tinta para pintar tudo em volta.', keys: PUSH, touch: ['anda', 'EMPURRAR'], tally: 4, ok: s => `${s} placas`, bad: s => `Só ${s} placas`,
+      arena(st, c) {
+        const f = field(st, c, null), n = GRID.c * GRID.r, geo = once('ladrilho', () => new T.RoundedBoxGeometry(GRID.w / 100 * .95, .3, GRID.h / 100 * .95, 3, .07)), mat = once('ladrilhoMat', () => new T.MeshStandardMaterial({ roughness: .4 })), m = new T.InstancedMesh(geo, mat, n), at = new T.Matrix4(), blank = ['#ffffff', '#efe9f7'].map(k => new T.Color(k)), ink = COLORS.map(k => new T.Color(k === '#ffffff' ? '#8d86a8' : k)), now = Array.from({ length: n }, (_, i) => blank[(i % GRID.c + Math.floor(i / GRID.c)) % 2].clone()), pots = new Map();
+        m.receiveShadow = true; m.castShadow = true; for (let i = 0; i < n; i++) m.setColorAt(i, now[i]); const base = own(new T.Mesh(new T.BoxGeometry(10.4, .7, 8), new T.MeshStandardMaterial({ color: '#b0562a', roughness: .8 }))); base.position.y = -.66; st.set.add(m, base);
+        return { hit: f.hit, point: f.point, update(g, dt) {
+          f.walk(g, dt, false);
+          for (let i = 0; i < n; i++) { const q = g.mid(i), e = g.t - g.stamp[i], k = e < .35 ? Math.sin(e / .35 * Math.PI) : 0, o = g.owner[i]; if (o != null) now[i].lerp(ink[o], ease(dt, 16)); m.setColorAt(i, now[i]); m.setMatrixAt(i, at.makeTranslation(X(q.x), -.15 + k * .14, Z(q.y))); } m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+          for (const b of g.buckets) { let o = pots.get(b); if (g.on(b) && !o) { o = meshOf(once('balde', () => new Part().add(cyl(.42, .32, .62, 22), '#dfe6f2', [0, .31, 0]).add(ring(.42, .045), '#8c95ab', [0, .62, 0], { r: [H, 0, 0] }).add(cyl(.38, .38, .06, 22), '#ff3d8b', [0, .6, 0]).ball('#ff3d8b', [.3, .48, .2], [.1, .2, .08]).build())); const q = g.mid(b.i); o.position.set(X(q.x), 0, Z(q.y)); st.set.add(o); pots.set(b, o); } if (!o) continue; if (b.used && o.visible) { o.visible = false; st.burst(o.position.x, .6, o.position.z, COLORS, 34, 6); c.sfx.splat(); } o.position.y = .05 + Math.abs(Math.sin(st.t * 4)) * .2; o.rotation.y = st.t * 2; }
+          const count = c.players.map(p => g.owner.filter(o => o === p.color).length), me = g.mine, place = 1 + count.filter(k => k > me).length; c.hud(String(me), c.players.length > 1 ? `${place}º lugar` : 'placas suas', place === 1 && me ? '#ffd21f' : '#ffffff');
+        } };
+      } },
+    coroa: { name: 'Rouba-coroa!', hint: 'Pegue a coroa e fuja', bg: '#e0486b', sky: '#ffd0da', goal: 'Fique com a coroa o máximo de tempo.', tip: 'Quem está com a coroa ganha pontos, mas corre mais devagar. Dê um encontrão no rei para roubar a coroa dele!', keys: PUSH, touch: ['anda', 'EMPURRAR'], tally: 4, ok: s => `${s} pontos`, bad: s => s ? `Só ${s} pontos` : 'Não foi rei',
+      arena(st, c) {
+        const f = field(st, c, ['#ff9fb2', '#ff8ba2']), crown = meshOf(crownGeo()), halo = disc(.85, '#ffd21f', .6); halo.position.y = .035; st.set.add(crown, halo); let holder = null, from = null, k = 1, told = -9;
+        return { hit: f.hit, point: f.point, update(g, dt) {
+          f.walk(g, dt, false); const h = f.acts.find(a => a.p.color === g.holder) ?? null; if (h !== holder) { from = crown.position.clone(); k = 0; holder = h; told = st.t; if (h) { st.burst(h.root.position.x, 2, h.root.position.z, ['#ffd21f', '#fff6c0', '#ffffff'], 22, 5); st.cheer = 1; } }
+          k = Math.min(1, k + dt * 5); const to = h ? { x: h.root.position.x, y: h.root.position.y + (h.high ?? 2.6) * .62 + .35, z: h.root.position.z } : { x: X(g.spot.x), y: .75 + Math.sin(st.t * 3) * .1, z: Z(g.spot.y) };
+          if (from && k < 1) crown.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 1.2, from.z + (to.z - from.z) * k); else crown.position.set(to.x, to.y, to.z); crown.rotation.y += dt * (h ? 1.2 : 2.4); crown.scale.setScalar(h ? .62 : .95); halo.position.x = to.x; halo.position.z = to.z; halo.scale.setScalar(1 + Math.sin(st.t * 6) * .1); for (const a of f.acts) a.tag.visible = a !== h;
+          c.hud(String(Math.floor(g.pts)), g.mine ? 'Você é o rei! Fuja!' : h ? st.t - told < 1.4 ? `${h.p.name} pegou a coroa!` : 'Empurre o rei!' : 'Pegue a coroa!', g.mine ? '#ffd21f' : '#ffffff', g.mine);
+        } };
+      } },
   };
   return GAMES;
 }
+const crownGeo = () => once('coroa', () => { const p = new Part().add(cyl(.6, .54, .34, 30), '#ffd21f', [0, 0, 0]).add(ring(.57, .07), '#f0a500', [0, -.17, 0], { r: [H, 0, 0] }); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.sin(a) * .54, z = Math.cos(a) * .54; p.add(cone(.15, .42, 4), '#ffd21f', [x, .36, z]).ball(['#ff3d5a', '#38b6ff', '#2fe04f', '#ffffff'][i % 4], [x, .6, z], .085); } return p.build(); });

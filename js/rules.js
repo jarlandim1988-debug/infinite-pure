@@ -3,7 +3,7 @@ import { TRACKS } from './track.js';
 
 // Os minigames, por tipo. O anfitrião pode escolher quais entram na partida.
 export const GROUPS = {
-  acao: { name: 'Ação', games: ['desvia', 'pega', 'corcerta', 'bolas', 'empurra', 'chaocai', 'pegabomba', 'pista', 'pula', 'voa', 'giragira', 'batatinha', 'entrega', 'labirinto', 'batata'] },
+  acao: { name: 'Ação', games: ['desvia', 'pega', 'corcerta', 'bolas', 'empurra', 'chaocai', 'pegabomba', 'pista', 'morro', 'pinta', 'coroa', 'pula', 'voa', 'giragira', 'batatinha', 'entrega', 'labirinto', 'batata'] },
   habilidade: { name: 'Habilidade', games: ['esmaga', 'equilibra', 'mira', 'naoaperta', 'torre', 'balao', 'pescaria', 'lenhador', 'danca', 'crono'] },
   cabeca: { name: 'Cabeça', games: ['conta', 'acha', 'bandeiras', 'memoria', 'contas', 'cortrocada', 'letra', 'copos'] },
 };
@@ -13,9 +13,9 @@ export const groupOf = game => Object.keys(GROUPS).find(k => GROUPS[k].games.inc
 // Quem dura mais ganha, mesmo que todo mundo caia.
 export const SURVIVAL = new Set(['desvia', 'corcerta', 'bolas', 'empurra', 'chaocai', 'pegabomba', 'pula', 'voa', 'giragira', 'equilibra']);
 // Os robôs jogam ao vivo no aparelho do anfitrião e reagem aos outros.
-export const LIVE = new Set(['desvia', 'corcerta', 'bolas', 'pega', 'entrega', 'empurra', 'chaocai', 'pegabomba', 'pista', 'corrida']);
+export const LIVE = new Set(['desvia', 'corcerta', 'bolas', 'pega', 'entrega', 'empurra', 'chaocai', 'pegabomba', 'pista', 'morro', 'pinta', 'coroa', 'corrida']);
 // Jogos em que dá para empurrar.
-export const PUSHY = new Set(['desvia', 'corcerta', 'bolas', 'pega', 'entrega', 'empurra', 'chaocai', 'pegabomba', 'pista']);
+export const PUSHY = new Set(['desvia', 'corcerta', 'bolas', 'pega', 'entrega', 'empurra', 'chaocai', 'pegabomba', 'pista', 'morro', 'pinta', 'coroa']);
 // Quando o primeiro chega, os outros têm pouco tempo.
 export const FINISH = { corrida: 20, pista: 12 };
 
@@ -23,7 +23,7 @@ export const FINISH = { corrida: 20, pista: 12 };
 export const MODS = ['invertido', 'girando', 'gelo', 'gigante'];
 export const DURATION = {
   desvia: 20, batata: 15, naoaperta: 10, pega: 14, esmaga: 6, pula: 18, equilibra: 16, conta: 11, acha: 10, mira: 12, bandeiras: 14, corcerta: 22, batatinha: 16, memoria: 18, contas: 12, bolas: 20, entrega: 18, labirinto: 20, voa: 18, torre: 16, giragira: 20,
-  balao: 14, pescaria: 15, lenhador: 10, cortrocada: 12, letra: 12, copos: 20, danca: 14, crono: 12, empurra: 40, chaocai: 40, pegabomba: 48, pista: 60, corrida: 150,
+  balao: 14, pescaria: 15, lenhador: 10, cortrocada: 12, letra: 12, copos: 20, danca: 14, crono: 12, empurra: 40, chaocai: 40, pegabomba: 48, pista: 60, morro: 22, pinta: 22, coroa: 24, corrida: 150,
 };
 export const TIMES = { roulette: 1.7, grace: 3, scores: 4, tutorial: 15, rush: 6, lastOne: 1.5 };
 // Nome do jogo e contagem 3, 2, 1. A corrida tem a contagem dela, na pista.

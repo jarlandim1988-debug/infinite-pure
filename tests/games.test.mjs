@@ -118,3 +118,16 @@ test('todos os personagens aparecem em Conta aí! e Acha o diferente!', () => {
   const a = new Set(), b = new Set(); for (let seed = 0; seed < 400; seed++) { a.add(createGame(round('conta', { seed })).target); const { base, other } = createGame(round('acha', { seed })).board; b.add(base); assert.notEqual(base, other); }
   assert.equal(a.size, 12); assert.equal(b.size, 12);
 });
+
+import { autopilot } from '../js/bots.js'; import { rivals, createGame as make } from '../js/games.js';
+// Uma rodada ao vivo com robôs, como no anfitrião: os atos voltam para todos na mesma ordem.
+function league(game, n, seed, skill = 1) {
+  const P = Array.from({ length: n }, (_, i) => { const r = round(game, { seed, slot: i, slots: n, color: i }); return { g: make(r), d: autopilot(r, rng(seed * 31 + i), skill) }; }), seen = []; let k = 0, hits = 0, acts = 0;
+  for (let t = 0; t < DURATION[game] + 1 && P.some(x => !x.g.done); t += dt) P.forEach((x, i) => { if (x.g.done) return; x.g.rivals = rivals(game, P.flatMap((o, j) => j !== i && seen[j] ? [{ color: j, d: seen[j], out: o.g.done }] : [])); x.g.update(dt, x.d(x.g)); for (const d of x.g.out.splice(0)) { k++; acts++; P.forEach((o, j) => o.g.act({ from: i, mine: j === i, k, d })); } for (const h of x.g.hits.splice(0)) { hits++; P[h.to].g.hit({ from: i, d: h.d }); } seen[i] = x.g.snap(); assert.ok(seen[i].every(Number.isFinite), game); });
+  return { P, hits, acts, res: P.map(x => x.g.result()) };
+}
+test('Rei do morro!, Pinta tudo! e Rouba-coroa!: todos pontuam, há disputa, e os aparelhos concordam', () => {
+  for (const game of ['morro', 'pinta', 'coroa']) { const wins = [0, 0, 0, 0]; let hits = 0, fails = 0; for (let seed = 0; seed < 12; seed++) { const { P, res, hits: h } = league(game, 4, seed); hits += h; res.forEach(r => { fails += r.failed; assert.ok(Number.isInteger(r.score) && r.score >= 0); }); wins[res.findIndex(r => r.score === Math.max(...res.map(r => r.score)))]++;
+    if (game === 'pinta') { for (const x of P) assert.deepEqual(x.g.owner, P[0].g.owner); assert.equal(res.reduce((n, r) => n + r.score, 0), P[0].g.owner.filter(o => o != null).length); } if (game === 'coroa') { for (const x of P) assert.equal(x.g.holder, P[0].g.holder); assert.ok(Math.abs(res.reduce((n, r) => n + r.score, 0) - 220) < 30, 'a coroa fica quase o tempo todo com alguém'); } }
+    console.log(game, 'vitórias', wins.join(' '), 'empurrões', (hits / 12).toFixed(1), 'falhas', fails, 'de 48'); assert.ok(Math.max(...wins) < 9, 'ninguém ganha sempre'); assert.ok(hits / 12 > 4); assert.ok(fails < 30); }
+});

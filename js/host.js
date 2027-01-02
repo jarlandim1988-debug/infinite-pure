@@ -266,7 +266,7 @@ export class Host {
       else if (game === 'pegabomba' && !p.bot) this.results.set(p.id, { score: DURATION.pegabomba, failed: false }); // sobrou gente quando o tempo acabou
       else if (known) this.results.set(p.id, known);
       else if (p.bot && survival) this.results.set(p.id, { score: Math.max(this.seconds, ...[...this.results.values()].map(r => r.score)) + 0.5, failed: false });
-      else if (p.bot && game === 'pega' && d) this.results.set(p.id, { score: d[4] ?? 0, failed: !(d[4] > 0) });
+      else if (p.bot && ['pega', 'morro', 'pinta', 'coroa'].includes(game) && d) this.results.set(p.id, { score: d[4] ?? 0, failed: !(d[4] > 0) });
       else if (p.bot && game === 'entrega' && d) this.results.set(p.id, { score: d[4] ?? 0, failed: !(d[4] >= 3) });
     }
     this.live = null;

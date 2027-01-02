@@ -152,3 +152,65 @@ export function pista(round) {
   }));
   return g;
 }
+
+// Um círculo dourado passeia pela arena: dentro dele você ganha pontos, e sozinho ganha o dobro.
+export function morro(round) {
+  const { seed, slot = 0, slots = 1, speed } = round, rand = rng(seed), stops = [{ t: 0, x: 500, y: 380 }];
+  for (let t = 5; t < DURATION.morro; t += 4.6 - t * 0.06) { const a = stops.at(-1); let x, y; do { x = 170 + rand() * 660; y = 160 + rand() * 440; } while (Math.hypot(x - a.x, y - a.y) < 260); stops.push({ t, x, y }); }
+  return base(round, ring(slot, slots, 320), g => ({
+    pts: 0, own: 0,
+    zone: t => { const i = stops.findLastIndex(s => s.t <= t), a = stops[Math.max(0, i - 1)], b = stops[i], k = ramp(t, b.t, b.t + 1.1); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, r: 140 - 40 * ramp(t, 4, 18), next: stops[i + 1]?.t ?? 99 }; },
+    inside: q => { const z = g.zone(g.t); return Math.hypot(q.x - z.x, q.y - z.y) < z.r; },
+    update(dt, input) {
+      if (g.done) return; g.t += dt; g.event = null; walk(g, input, dt, { max: 590 * Math.sqrt(speed) });
+      const before = Math.floor(g.pts / 10); g.own = g.p.z <= 0 && g.inside(g.p) ? g.rivals.some(o => o.state < 3 && g.inside(o)) ? 1 : 2 : 0; g.pts += g.own * 6 * dt; if (Math.floor(g.pts / 10) > before) g.event ??= 'moeda';
+      if (g.t >= DURATION.morro) g.done = true;
+    },
+    snap: () => where(g, Math.floor(g.pts)), result: () => ({ score: Math.floor(g.pts), failed: g.pts < 12 }),
+  }));
+}
+
+// O chão fica da cor de quem pisou por último. Baldes de tinta pintam tudo em volta.
+export const GRID = { c: 10, r: 7, w: FIELD.w / 10, h: FIELD.h / 7 };
+export function pinta(round) {
+  const { seed, slot = 0, slots = 1, speed } = round, rand = rng(seed), { c, r, w, h } = GRID, buckets = []; for (let t = 3.2; t < DURATION.pinta - 2; t += 2.5) buckets.push({ t, i: Math.floor(rand() * c * r), used: false });
+  const cells = i => { const x = i % c, y = Math.floor(i / c), list = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (x + a >= 0 && x + a < c && y + b >= 0 && y + b < r) list.push((y + b) * c + x + a); return list; };
+  return base(round, ring(slot, slots, 300), g => ({
+    owner: Array(c * r).fill(null), stamp: Array(c * r).fill(-9), asked: Array(c * r).fill(-9), buckets,
+    tile: (x, y) => clamp(Math.floor(y / h), 0, r - 1) * c + clamp(Math.floor(x / w), 0, c - 1), mid: i => ({ x: (i % c + 0.5) * w, y: (Math.floor(i / c) + 0.5) * h }), on: b => !b.used && g.t >= b.t,
+    get mine() { let n = 0; for (const o of g.owner) if (o === g.color) n++; return n; },
+    paint(i, color) { if (g.owner[i] === color) return; g.owner[i] = color; g.stamp[i] = g.t; },
+    // o anfitrião numera os atos, e todo mundo pinta na mesma ordem: [1, placa] ou [2, balde]
+    act({ from, d: [code, n] }) { if (code === 1 && n >= 0 && n < c * r) g.paint(n, from); if (code === 2 && buckets[n]) { buckets[n].used = true; for (const i of cells(buckets[n].i)) g.paint(i, from); } },
+    update(dt, input) {
+      if (g.done) return; g.t += dt; g.event = null; walk(g, input, dt, { max: 610 * Math.sqrt(speed) }); const p = g.p;
+      if (p.z <= 0 && !p.stun) {
+        const i = g.tile(p.x, p.y); if (g.owner[i] !== g.color && g.t - g.asked[i] > 0.3) { g.asked[i] = g.t; g.paint(i, g.color); g.out.push([1, i]); g.event ??= 'step'; }
+        buckets.forEach((b, n) => { const q = g.mid(b.i); if (g.on(b) && Math.hypot(q.x - p.x, q.y - p.y) < 62) { b.used = true; for (const k of cells(b.i)) g.paint(k, g.color); g.out.push([2, n]); g.event = 'moeda'; } });
+      }
+      if (g.t >= DURATION.pinta) g.done = true;
+    },
+    snap: () => where(g, g.mine), result: () => ({ score: g.mine, failed: g.mine < 5 }),
+  }));
+}
+
+// Uma coroa só: quem está com ela ganha pontos, e um encontrão no rei passa a coroa para você.
+export function coroa(round) {
+  const { slot = 0, slots = 1, speed } = round;
+  return base(round, ring(slot, slots, 330), g => ({
+    pts: 0, holder: null, seq: 0, since: -9, spot: { x: 500, y: 380 }, asked: -9, lost: 0,
+    get mine() { return g.holder === g.color; },
+    // [1, número da vez]: só vale se ninguém pegou antes
+    act({ from, d: [code, seq] }) { if (code !== 1 || seq !== g.seq) return; g.holder = from; g.seq++; g.since = g.t; g.asked = -9; if (from === g.color) g.pend = 'good'; },
+    update(dt, input) {
+      if (g.done) return; g.t += dt; g.event = null; const p = g.p; walk(g, input, dt, { max: (g.mine ? 540 : 600) * Math.sqrt(speed) });
+      const king = g.mine ? p : g.rivals.find(o => o.color === g.holder);
+      if (king) { g.spot = { x: king.x, y: king.y }; g.lost = 0; } else if (g.holder != null && (g.lost += dt) > 1.2) { g.holder = null; g.lost = 0; } // o rei caiu da internet: a coroa fica no chão
+      const free = g.holder == null && p.z <= 0 && Math.hypot(g.spot.x - p.x, g.spot.y - p.y) < 66, steal = g.holder != null && !g.mine && g.t > g.since + 0.45 && g.hits.some(h => h.to === g.holder);
+      if ((free || steal) && g.t - g.asked > 0.6) { g.asked = g.t; g.out.push([1, g.seq]); }
+      if (g.mine) { const before = Math.floor(g.pts / 10); g.pts += 10 * dt; if (Math.floor(g.pts / 10) > before) g.event ??= 'moeda'; }
+      if (g.t >= DURATION.coroa) g.done = true;
+    },
+    snap: () => where(g, Math.floor(g.pts)), result: () => ({ score: Math.floor(g.pts), failed: g.pts < 10 }),
+  }));
+}

@@ -1,6 +1,6 @@
 # Infinite Pure
 
-Jogo de festa 3D para jogar com os amigos no navegador, no celular ou no computador: **33 minigames**, **corrida de kart em 5 pistas** e um modo que mistura tudo.
+Jogo de festa 3D para jogar com os amigos no navegador, no celular ou no computador: **36 minigames**, **corrida de kart em 5 pistas** e um modo que mistura tudo.
 
 **Jogar:** https://jarlandim1988-debug.github.io/infinite-pure/
 
@@ -9,7 +9,7 @@ Jogo de festa 3D para jogar com os amigos no navegador, no celular ou no computa
 - **Salas online:** quem cria a sala recebe um código de 4 letras. Cabem 8 jogadores, e robôs completam as vagas. Os aparelhos conversam direto entre si (WebRTC, com PeerJS); não há servidor de jogo.
 - **Ninguém fica na mão:** se a internet de alguém cai, a pessoa volta com os mesmos pontos. Se quem criou a sala sai, outro jogador assume e a partida continua. Quem chega atrasado entra na rodada seguinte.
 - **Pontos:** 100, 70, 50, 35, 25, 20, 15 e 10, do 1º ao 8º. Quem falha ganha metade do valor do lugar dele. A última rodada vale o dobro.
-- **Empurrões:** em 9 jogos dá para dar encontrões. Cada aparelho calcula o próprio personagem e avisa os outros.
+- **Empurrões:** em 12 jogos dá para dar encontrões. Cada aparelho calcula o próprio personagem e avisa os outros.
 - **Progresso:** moedas, nível, loja, prêmio do dia, missões e recordes ficam guardados só no navegador de cada um. Não existe compra com dinheiro de verdade.
 
 ## Por dentro

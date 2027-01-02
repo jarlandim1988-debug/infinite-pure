@@ -55,7 +55,7 @@ addEventListener('beforeunload', e => { if (session?.hosting && !session.practic
 function hear(m) {
   const at = shown();
   switch (m.type) {
-    case 'lobby': round = null; if (session?.practice && solo) return; if (!session) { held = m; return; } stopPlay(); if (PAGES.has(at)) { held = m; return; } closeAll(at === 'lobby'); drawLobby(m); return;
+    case 'lobby': round = null; if (session?.practice && solo) return; if (!session) { held = m; return; } stopPlay(); if (PAGES.has(at)) { held = m; return; } if (at !== 'lobby') closeAll(); drawLobby(m); return;
     case 'round': held = null; closeAll(); if (m.n === 1 || !round) newMatch(); round = m; preload(['v_' + m.game]); startRound(m, { id: session.me, players: m.players, send: x => session?.send(x), practice: session.practice }); return;
     case 'scores': if (!round || round.n !== m.n) round = { ...m, seed: 0 }; stopPlay(); music('menu', 0.6); drawScores(m, round); return;
     case 'end': stopPlay(); drawEnd(m); return;
